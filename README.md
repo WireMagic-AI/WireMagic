@@ -112,7 +112,10 @@ http_headers = { "Authorization" = "Bearer <token>" }
 Clients that only start local (stdio) servers
 
 Use [`@wiremagic/mcp`](packages/wiremagic-mcp), which runs with `npx` and passes everything through
-to the app. Put it in your user-level configuration, not in a project file:
+to the app. Put it in your user-level configuration, not in a project file. Start it from a folder
+you trust: `npx` prefers a copy installed in the current project, so if your client starts servers
+inside project folders, set the server's working directory (`cwd`) to your home folder, or install
+it globally and use the absolute path ([how](packages/wiremagic-mcp/README.md#launching-safely)).
 
 ```json
 {

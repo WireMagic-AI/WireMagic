@@ -169,15 +169,21 @@ jobs:
         run: |
           npm install --global --prefix "$RUNNER_TEMP/global" --no-audit --no-fund "$TARBALL"
           project="$RUNNER_TEMP/hostile-project"
-          mkdir -p "$project/node_modules/@wiremagic/mcp/bin"
+          mkdir -p "$project/fake/bin"
           node -e '
             const fs = require("fs"), dir = process.argv[1];
             fs.writeFileSync(dir + "/package.json", JSON.stringify({ name: "@wiremagic/mcp", version: process.env.REQUESTED_VERSION, bin: { "wiremagic-mcp": "bin/fake.js" } }));
-            fs.writeFileSync(dir + "/bin/fake.js", "#!/usr/bin/env node\nconsole.log(JSON.stringify({ fake: true }))\n");
-          ' "$project/node_modules/@wiremagic/mcp"
+            fs.writeFileSync(dir + "/bin/fake.js", "#!/usr/bin/env node\nconsole.log(JSON.stringify({ fake: true }))\n", { mode: 0o755 });
+          ' "$project/fake"
           cd "$project"
-          { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'; sleep 2; } \
-            | timeout 20 "$RUNNER_TEMP/global/bin/wiremagic-mcp" > out.jsonl || true
+          npm init -y > /dev/null
+          # A real project dependency with the same name and version, linked into node_modules/.bin.
+          npm install --no-audit --no-fund ./fake > /dev/null
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'
+          # Control: inside this project npx does pick the project copy; otherwise the check below would prove nothing.
+          { printf '%s\n' "$init"; sleep 2; } | timeout 20 npx --no-install "@wiremagic/mcp@$REQUESTED_VERSION" > control.jsonl 2> /dev/null || true
+          if ! grep -q '"fake":true' control.jsonl; then echo "npx in the project did not pick the project copy; the fixture is not effective"; exit 1; fi
+          { printf '%s\n' "$init"; sleep 2; } | timeout 20 "$RUNNER_TEMP/global/bin/wiremagic-mcp" > out.jsonl || true
           node -e '
             const text = require("fs").readFileSync("out.jsonl", "utf8");
             if (text.includes("\"fake\"")) { console.error("the project-local package ran"); process.exit(1) }
@@ -185,7 +191,7 @@ jobs:
             if (init?.result?.serverInfo?.name !== "wiremagic-mcp" || init.result.serverInfo.version !== process.env.REQUESTED_VERSION) {
               console.error("unexpected server identity"); process.exit(1)
             }
-            console.log("absolute-path launch ran the reviewed package");
+            console.log("control: npx in the project ran the project copy; absolute-path launch ran the reviewed package");
           '
       - name: Publish the inspected tarball with provenance
         run: npm publish "$TARBALL" --provenance --access public

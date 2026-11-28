@@ -18,7 +18,8 @@ clients: it runs as a small stdio server and passes everything through to the ap
    **Other** and press **Copy connection config**.
 2. Add the server to your client's **user-level** configuration. Do not put it in a project file
    that may be committed (such as `.mcp.json`, `.cursor/mcp.json` or `.vscode/mcp.json` inside a
-   repository): the token in it lets local programs draw on your canvas.
+   repository): the token in it lets local programs draw on your canvas. If your client starts
+   servers inside project folders, read [Launching safely](#launching-safely) first.
 
    ```json
    {
