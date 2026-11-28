@@ -27,6 +27,7 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
     delayListMs: 0,
     hangDelete: false,
     dropNextCallResponse: false,
+    redirectCalls: false,
     toolSet,
     servers: new Set()
   }
@@ -153,6 +154,11 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
       }
     }
     if (req.method === 'POST' && body?.method === 'tools/call') state.calls.push(body.params?.name)
+    if (req.method === 'POST' && body?.method === 'tools/call' && state.redirectCalls) {
+      // Answer every call with a redirect back to the same endpoint, without running it.
+      res.writeHead(307, { location: `http://127.0.0.1:${httpServer.address().port}/mcp` }).end()
+      return
+    }
     if (req.method === 'POST' && body?.method === 'tools/call' && state.dropNextCallResponse) {
       state.dropNextCallResponse = false
       // Let the tool run, then lose the reply: the client cannot know the outcome.

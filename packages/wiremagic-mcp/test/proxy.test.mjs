@@ -636,6 +636,29 @@ test('concurrent calls to a tool missing from the cached list all reach the app'
   }
 })
 
+test('a redirect back to the endpoint is refused, so a call is sent exactly once', async () => {
+  const app = await startFakeApp({ token: TOKEN })
+  const upstream = createUpstream({
+    endpoint: app.endpoint,
+    authorization: `Bearer ${TOKEN}`,
+    clientVersion: '0.0.0-test',
+    timeouts: { ...FAST, connectMs: 3000, callMs: 3000 }
+  })
+  try {
+    await upstream.connect()
+    app.state.redirectCalls = true
+    await assert.rejects(
+      upstream.callTool({ name: 'wiremagic_create_controls', arguments: { label: 'once' } }),
+      (error) => error.code === 'WM_OUTCOME_UNKNOWN'
+    )
+    assert.deepEqual(app.state.calls, ['wiremagic_create_controls'])
+    assert.deepEqual(app.state.executed, [])
+  } finally {
+    await upstream.close()
+    await app.close()
+  }
+})
+
 /** A fetch that can hold one answered tools/list response until released. */
 function gatedFetch(endpoint) {
   const base = createDirectFetch(endpoint)

@@ -48,6 +48,14 @@ const ALLOWED_HEADERS = new Set([
 const NOT_REACHABLE = new Set(['ECONNREFUSED', 'EADDRNOTAVAIL', 'EHOSTUNREACH', 'ENETUNREACH'])
 
 /** A failure this entry reports with one of its fixed diagnostic codes. */
+/** The app answered with a redirect. Redirects are never followed, so no request is ever sent twice. */
+class RedirectRefused extends Error {
+  constructor() {
+    super('redirect refused')
+    this.name = 'RedirectRefused'
+  }
+}
+
 export class UpstreamFailure extends Error {
   constructor(code) {
     super(code)
@@ -77,6 +85,7 @@ function httpFailure(status) {
 /** Classifies a failure while connecting; nothing has run in the app at that point. */
 export function classifyConnectFailure(error) {
   if (error instanceof UpstreamFailure) return error.code
+  if (error instanceof RedirectRefused) return 'WM_UPSTREAM_ERROR'
   if (error instanceof DeadlineExceeded) return 'WM_APP_BUSY'
   if (error instanceof StreamableHTTPError) return httpFailure(error.code)
   if (error instanceof McpError && error.code === ErrorCode.RequestTimeout) return 'WM_APP_BUSY'
@@ -90,6 +99,8 @@ export function classifyConnectFailure(error) {
  */
 export function classifyCallFailure(error) {
   if (error instanceof UpstreamFailure) return error.code
+  // The request reached the app; whatever it did with it is unknown, and it is not sent again.
+  if (error instanceof RedirectRefused) return 'WM_OUTCOME_UNKNOWN'
   if (error instanceof StreamableHTTPError) {
     if (error.code === 404) return 'retry-session'
     if (error.code === 401 || error.code === 403) return httpFailure(error.code)
@@ -146,7 +157,14 @@ export function createUpstream({
     for (const [name, value] of new Headers(init.headers ?? {})) {
       if (ALLOWED_HEADERS.has(name.toLowerCase())) headers.set(name, value)
     }
-    return baseFetch(href, { ...init, headers, redirect: 'error' })
+    return baseFetch(href, { ...init, headers, redirect: 'error' }).then(async (response) => {
+      // The SDK follows same-origin redirects itself, which would resend the request; refuse them here.
+      if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel().catch(() => {})
+        throw new RedirectRefused()
+      }
+      return response
+    })
   }
 
   async function shutdown(session) {
