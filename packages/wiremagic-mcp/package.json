@@ -1,0 +1,43 @@
+{
+  "name": "wiremagic-mcp",
+  "version": "0.1.0",
+  "description": "Connect MCP clients to the WireMagic desktop canvas running on your computer.",
+  "mcpName": "io.github.WireMagic-AI/wiremagic",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "wiremagic",
+    "diagram",
+    "wireframe",
+    "canvas"
+  ],
+  "license": "MIT",
+  "author": "WireMagic (https://wiremagic.ai)",
+  "homepage": "https://github.com/WireMagic-AI/WireMagic/tree/main/packages/wiremagic-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WireMagic-AI/WireMagic.git",
+    "directory": "packages/wiremagic-mcp"
+  },
+  "type": "module",
+  "bin": {
+    "wiremagic-mcp": "bin/wiremagic-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "catalog",
+    "npm-shrinkwrap.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=30000 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0"
+  }
+}

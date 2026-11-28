@@ -1,0 +1,193 @@
+name: Publish wiremagic-mcp
+run-name: Publish wiremagic-mcp ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The exact version in packages/wiremagic-mcp/package.json
+        required: true
+        type: string
+      catalog_sha256:
+        description: SHA-256 of catalog/catalog.json as verified with --check against the running release candidate
+        required: true
+        type: string
+      confirmation:
+        description: Type PUBLISH WIREMAGIC-MCP to publish to npm
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        node: ['20.11.0', '22']
+    defaults:
+      run:
+        working-directory: packages/wiremagic-mcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --engine-strict
+      - run: npm test
+      - name: Strict install of the packed artifact on this Node version
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP" > /dev/null
+          mkdir -p "$RUNNER_TEMP/strict" && cd "$RUNNER_TEMP/strict" && npm init -y > /dev/null
+          npm install --engine-strict --no-audit --no-fund "$RUNNER_TEMP"/wiremagic-mcp-*.tgz
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH WIREMAGIC-MCP'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    env:
+      REQUESTED_VERSION: ${{ inputs.version }}
+      VERIFIED_CATALOG_SHA256: ${{ inputs.catalog_sha256 }}
+    defaults:
+      run:
+        working-directory: packages/wiremagic-mcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Check the requested version
+        run: |
+          node -e '
+            const requested = process.env.REQUESTED_VERSION;
+            if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(requested)) { console.error("version must be X.Y.Z"); process.exit(1) }
+            const actual = require("./package.json").version;
+            if (actual !== requested) { console.error("package.json has a different version"); process.exit(1) }
+          '
+      - name: The catalog is the one verified against the release candidate
+        run: |
+          node -e '
+            const expected = process.env.VERIFIED_CATALOG_SHA256;
+            if (!/^[0-9a-f]{64}$/.test(expected)) { console.error("catalog_sha256 must be 64 hex characters"); process.exit(1) }
+            const actual = require("crypto").createHash("sha256").update(require("fs").readFileSync("catalog/catalog.json")).digest("hex");
+            if (actual !== expected) { console.error("catalog differs from the verified one"); process.exit(1) }
+            console.log("catalog digest matches the verified candidate capture");
+          '
+      - name: Pack once
+        run: |
+          npm ci
+          npm ls --all --json > "$RUNNER_TEMP/expected-tree.json"
+          npm pack --json > "$RUNNER_TEMP/pack.json"
+          node -e '
+            const [p] = require(process.env.RUNNER_TEMP + "/pack.json");
+            const files = p.files.map((f) => f.path).sort();
+            const expected = ["LICENSE", "README.md", "bin/wiremagic-mcp.mjs", "catalog/catalog.json",
+              "npm-shrinkwrap.json", "package.json", "src/config.mjs", "src/diagnostics.mjs",
+              "src/directFetch.mjs", "src/main.mjs", "src/proxy.mjs", "src/upstream.mjs"].sort();
+            if (JSON.stringify(files) !== JSON.stringify(expected)) {
+              console.error("packed files differ:\n" + files.join("\n")); process.exit(1)
+            }
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "TARBALL=" + process.cwd() + "/" + p.filename + "\n");
+            console.log("packed " + p.filename);
+          '
+      - name: Install the packed artifact in a clean folder and compare the whole tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "$TARBALL"
+          node -e '
+            // Every installed copy counts: the same name and version twice is a difference.
+            const fs = require("fs"), path = require("path");
+            const lock = require(process.env.GITHUB_WORKSPACE + "/packages/wiremagic-mcp/npm-shrinkwrap.json").packages;
+            const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+            const expected = new Map();
+            for (const [key, entry] of Object.entries(lock)) {
+              if (!key.startsWith("node_modules/")) continue;
+              count(expected, key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length) + "@" + entry.version);
+            }
+            const installed = new Map();
+            const namesIn = (dir) => fs.readdirSync(dir).filter((e) => !e.startsWith("."))
+              .flatMap((e) => e.startsWith("@") ? fs.readdirSync(path.join(dir, e)).map((n) => e + "/" + n) : [e]);
+            const walk = (dir, skipSelf) => {
+              if (!fs.existsSync(dir)) return;
+              for (const name of namesIn(dir)) {
+                const pj = path.join(dir, name, "package.json");
+                if (!fs.existsSync(pj)) continue;
+                if (!(skipSelf && name === "wiremagic-mcp")) count(installed, name + "@" + JSON.parse(fs.readFileSync(pj, "utf8")).version);
+                walk(path.join(dir, name, "node_modules"), false);
+              }
+            };
+            walk("node_modules", true);
+            const keys = new Set([...expected.keys(), ...installed.keys()]);
+            const diff = [...keys].filter((k) => (expected.get(k) ?? 0) !== (installed.get(k) ?? 0))
+              .map((k) => k + " expected " + (expected.get(k) ?? 0) + " installed " + (installed.get(k) ?? 0));
+            if (diff.length) { console.error("tree differs: " + diff.join("; ")); process.exit(1) }
+            console.log("installed tree equals the shrinkwrap, copy for copy: " + [...installed.values()].reduce((a, b) => a + b, 0) + " packages");
+          '
+          npm ls --all --json > "$RUNNER_TEMP/actual-tree.json"
+          node -e '
+            // Each dependency must resolve, from its consumer, to the same version as in the reviewed tree.
+            const fs = require("fs");
+            const normalize = (deps = {}) => Object.fromEntries(Object.keys(deps).sort().map((name) => {
+              const node = deps[name];
+              return [name, node.deduped ? { v: node.version, deduped: true } : { v: node.version, d: normalize(node.dependencies) }];
+            }));
+            const expected = normalize(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/expected-tree.json", "utf8")).dependencies);
+            const actual = normalize(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/actual-tree.json", "utf8")).dependencies["wiremagic-mcp"].dependencies);
+            if (JSON.stringify(expected) !== JSON.stringify(actual)) { console.error("resolved dependency tree differs from the reviewed one"); process.exit(1) }
+            console.log("every dependency resolves to the reviewed version");
+          '
+      - name: Offline tools/list through the documented npx launch, with no token in its output
+        env:
+          # Inherited debug logging is overridden by the documented client setting NODE_DEBUG="".
+          NODE_DEBUG: child_process
+        run: |
+          cd "$RUNNER_TEMP/smoke"
+          sentinel="SENTINELTOKEN0123456789abcdefghijklmnopqrstuv"
+          { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 5; } \
+            | NODE_DEBUG= WIREMAGIC_MCP_URL=http://127.0.0.1:9/mcp WIREMAGIC_MCP_TOKEN="$sentinel" timeout 30 npx --no-install wiremagic-mcp > out.jsonl 2> err.txt || true
+          if grep -q "$sentinel" out.jsonl err.txt; then echo "the token appeared in the output"; exit 1; fi
+          node -e '
+            const lines = require("fs").readFileSync("out.jsonl", "utf8").trim().split("\n").map(JSON.parse);
+            const list = lines.find((l) => l.id === 2);
+            if (!list || !Array.isArray(list.result?.tools) || list.result.tools.length === 0) { console.error("tools/list failed"); process.exit(1) }
+            console.log("offline tools/list ok: " + list.result.tools.length + " tools; no token in output");
+          '
+      - name: A global install started by absolute path ignores a same-name package in the project
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/global" --no-audit --no-fund "$TARBALL"
+          project="$RUNNER_TEMP/hostile-project"
+          mkdir -p "$project/node_modules/wiremagic-mcp/bin"
+          node -e '
+            const fs = require("fs"), dir = process.argv[1];
+            fs.writeFileSync(dir + "/package.json", JSON.stringify({ name: "wiremagic-mcp", version: process.env.REQUESTED_VERSION, bin: { "wiremagic-mcp": "bin/fake.js" } }));
+            fs.writeFileSync(dir + "/bin/fake.js", "#!/usr/bin/env node\nconsole.log(JSON.stringify({ fake: true }))\n");
+          ' "$project/node_modules/wiremagic-mcp"
+          cd "$project"
+          { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'; sleep 2; } \
+            | timeout 20 "$RUNNER_TEMP/global/bin/wiremagic-mcp" > out.jsonl || true
+          node -e '
+            const text = require("fs").readFileSync("out.jsonl", "utf8");
+            if (text.includes("\"fake\"")) { console.error("the project-local package ran"); process.exit(1) }
+            const init = text.trim().split("\n").map(JSON.parse).find((l) => l.id === 1);
+            if (init?.result?.serverInfo?.name !== "wiremagic-mcp" || init.result.serverInfo.version !== process.env.REQUESTED_VERSION) {
+              console.error("unexpected server identity"); process.exit(1)
+            }
+            console.log("absolute-path launch ran the reviewed package");
+          '
+      - name: Publish the inspected tarball with provenance
+        run: npm publish "$TARBALL" --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
