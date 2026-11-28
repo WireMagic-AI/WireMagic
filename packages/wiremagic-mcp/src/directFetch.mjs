@@ -8,7 +8,47 @@
  * redirects. Responses are returned as WHATWG Response objects with streamed bodies.
  */
 import http from 'node:http'
-import { Readable } from 'node:stream'
+
+/**
+ * The response body as a WHATWG ReadableStream. Not Readable.toWeb: on Node 20.11 it throws an
+ * uncaught "Controller is already closed" when the reader cancels while data is still arriving.
+ * Here nothing is enqueued once the stream has ended, failed or been cancelled.
+ */
+function bodyStream(response) {
+  let done = false
+  return new ReadableStream({
+    start(controller) {
+      response.on('data', (chunk) => {
+        if (done) return
+        controller.enqueue(new Uint8Array(chunk))
+        if (controller.desiredSize !== null && controller.desiredSize <= 0) response.pause()
+      })
+      response.on('end', () => {
+        if (done) return
+        done = true
+        controller.close()
+      })
+      response.on('error', (error) => {
+        if (done) return
+        done = true
+        controller.error(error)
+      })
+      response.on('close', () => {
+        // Closed before its end: the connection was cut.
+        if (done) return
+        done = true
+        controller.error(new Error('response closed before its end'))
+      })
+    },
+    pull() {
+      response.resume()
+    },
+    cancel() {
+      done = true
+      response.destroy()
+    }
+  })
+}
 
 /**
  * Creates a fetch-compatible function bound to one endpoint origin (`http://127.0.0.1:<port>`).
@@ -51,7 +91,7 @@ export function createDirectFetch(endpoint) {
           const nullBody = status === 204 || status === 304 || init.method === 'HEAD'
           if (nullBody) response.resume()
           resolve(
-            new Response(nullBody ? null : Readable.toWeb(response), {
+            new Response(nullBody ? null : bodyStream(response), {
               status,
               statusText: response.statusMessage ?? '',
               headers: responseHeaders
