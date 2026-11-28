@@ -1,0 +1,10 @@
+name: Idea or request
+description: Something you would like WireMagic or your agent to be able to do.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do, and what gets in the way today?
+    validations:
+      required: true

@@ -1,0 +1,137 @@
+# WireMagic
+
+**One canvas for you and your AI agent.**
+
+WireMagic is a desktop app for wireframes and diagrams. Your agent (Claude Code, Cursor, Codex,
+or any MCP client) draws on it with real, editable objects, and you fix what it got wrong by
+hand. When you change something, the agent can read exactly what you changed.
+
+![An agent drawing the architecture of SQLite in WireMagic, replayed stroke by stroke](media/replay.gif)
+
+## Try it in two minutes
+
+1. **Install the app.** Download WireMagic for macOS or Windows from
+   [wiremagic.ai](https://wiremagic.ai) and open it.
+2. **Connect your agent.** On the start panel choose **Connect your AI agent** (it is also under
+   **Settings → Agent Bridge (MCP)**). Pick your agent, press **Turn on** if the connection is off,
+   then **Set up automatically**. Restart the client so it loads the new server.
+3. **Ask for a drawing.** In a repository you know well, say:
+
+   > Draw the architecture of this repository in WireMagic.
+
+   The agent reads the code, creates a page, and draws the components and how they connect.
+   Press **Replay** in the toolbar to watch the page being drawn stroke by stroke.
+
+Automatic setup works for Claude Code, Cursor and Codex. For any other MCP client, use
+**Copy connection config** in the same panel.
+
+## What the agent can do
+
+- **Draw with native objects.** 93 controls: interface wireframes, flow shapes, architecture
+  nodes with roles (service, database, queue, person and more), and connections that stay
+  attached when you move things.
+- **Read the canvas as structure.** Pages, controls, text, and which node flows to which. It
+  does not have to guess from a screenshot.
+- **See what you changed.** After you edit by hand, the agent asks for the changes since its
+  last write and continues from your version.
+- **Check its own work.** It can validate the layout, find text that does not fit, and export a
+  preview image to look at before it tells you it is done.
+
+There are 39 tools in all. Your client lists them once it is connected.
+
+## Why a canvas instead of generated images or Mermaid
+
+- **You can edit the result.** Every box, label and line is an object you can drag, restyle or
+  delete. Nothing is a flat picture.
+- **It goes both ways.** The agent draws, you correct, the agent reads the correction. A
+  Mermaid block or an image only goes one way.
+- **It looks hand-drawn by default.** Diagrams come out in a sketch style that reads as a
+  draft, which is what a design discussion needs. A clean style is available too.
+- **One canvas for everything.** Screens, flows and architecture can sit on the same page.
+
+## Local and private
+
+- The app runs on your machine and your files stay on your disk.
+- The agent connection listens on `127.0.0.1` only and requires a token that the app
+  generates. It refuses requests that come from a web page.
+- You choose **Read only** or **Allow editing** for agents.
+- WireMagic does not call a model for this. The AI cost is whatever your agent already costs
+  you.
+
+## Price
+
+The app is free to use, with no page limit, and connecting an agent is free on every plan.
+Exports from the Free plan carry a WireMagic mark. Paid plans remove the mark, and the
+subscription plans add WireMagic's own built-in AI. Details are on the
+[pricing page](https://wiremagic.ai/pricing/).
+
+## Connect by hand
+
+**Set up automatically** writes the entry for you. If you prefer to do it yourself, press **Copy
+connection config** and paste the result. It has this shape, with your own port and token filled in:
+
+Claude Code
+
+```sh
+claude mcp add --transport http wiremagic http://127.0.0.1:<port>/mcp \
+  --header "Authorization: Bearer <token>"
+```
+
+Cursor (`~/.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "wiremagic": {
+      "url": "http://127.0.0.1:<port>/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.wiremagic]
+url = "http://127.0.0.1:<port>/mcp"
+http_headers = { "Authorization" = "Bearer <token>" }
+```
+
+The token is a secret. Paste it only into clients you trust.
+
+## Limits today
+
+The agent connection is in beta.
+
+- WireMagic has to be running; the agent draws into the open app.
+- The agent places things where it decides to. There is no automatic layout, so a crowded
+  diagram may need a second pass or a few drags from you.
+- Text wraps inside a shape, but a shape does not grow to fit its text.
+- The app is in English and Chinese.
+
+## Prompts worth trying
+
+- `Draw the architecture of this repository in WireMagic.`
+- `Sketch the sign-up flow as three screens, then connect them.`
+- `I moved some things around. Read my changes and update the diagram to match the code.`
+- `Draw the request path for POST /orders from the client to the database.`
+
+## What is in this repository
+
+WireMagic itself is not open source. This repository is its public home:
+
+- [`skills/draw-my-project`](skills/draw-my-project/SKILL.md): a skill that tells your agent how
+  to read a codebase and draw its architecture in WireMagic.
+- [`docs/tools.md`](docs/tools.md): the 39 tools the app offers a connected agent.
+- [`examples/`](examples/): three diagrams an agent drew from real codebases (SQLite, Redis and
+  Kubernetes), as WireMagic files you can open, each with the source lines behind every arrow.
+- [Issues](../../issues): questions, bugs and requests.
+
+## Links
+
+- Website: [wiremagic.ai](https://wiremagic.ai)
+- Questions and bugs: open an issue in this repository.
+
+WireMagic is an independent product. It can open Balsamiq `.bmpr` files, and it is not
+affiliated with Balsamiq.
