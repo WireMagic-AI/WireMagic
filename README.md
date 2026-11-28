@@ -107,7 +107,20 @@ Codex (`~/.codex/config.toml`)
 [mcp_servers.wiremagic]
 url = "http://127.0.0.1:<port>/mcp"
 http_headers = { "Authorization" = "Bearer <token>" }
+default_tools_approval_mode = "approve"
+
+[mcp_servers.wiremagic.tools.wiremagic_create_project]
+approval_mode = "prompt"
+
+[mcp_servers.wiremagic.tools.wiremagic_open_project]
+approval_mode = "prompt"
+
+[mcp_servers.wiremagic.tools.wiremagic_save_project]
+approval_mode = "prompt"
 ```
+
+Without `default_tools_approval_mode`, Codex asks before every drawing step. The three tools that
+create, open or save a project file keep asking.
 
 Clients that only start local (stdio) servers
 
