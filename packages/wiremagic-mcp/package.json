@@ -38,6 +38,6 @@
     "test": "node --test --test-timeout=30000 test/*.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.30.0"
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
