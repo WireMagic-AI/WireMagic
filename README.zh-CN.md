@@ -23,6 +23,14 @@ agent 能准确读到。
 一键配置支持 Claude Code、Cursor 和 Codex。其他 MCP 客户端用同一个面板里的
 **复制连接配置**。
 
+## 给 agent 装上画图技能
+
+`draw-my-project` 技能教 agent 读懂一个仓库，画出每个框、每条箭头都有源码出处的架构图。以插件方式安装：
+
+- **Claude Code**（2.1.275 及以上）：`/plugin install wiremagic --marketplace WireMagic-AI/WireMagic`
+- **Codex**：`codex plugin marketplace add WireMagic-AI/WireMagic`，再 `codex plugin add wiremagic@wiremagic`
+- **DeepSeek Harness**：用 [dsh-wiremagic](https://github.com/WireMagic-AI/dsh-wiremagic) 插件。
+
 ## agent 能做什么
 
 - **用原生对象画图。** 93 种控件：界面线框、流程图形状、带角色的架构节点（服务、数据库、队列、
@@ -108,7 +116,7 @@ agent 连接还在 Beta 阶段。
 
 WireMagic 本身不开源。这个仓库是它对外的家：
 
-- [`skills/draw-my-project`](skills/draw-my-project/SKILL.md)：一个技能，告诉你的 agent 怎么读一个代码库、
+- [`plugins/wiremagic`](plugins/wiremagic/skills/draw-my-project/SKILL.md)：一个技能，告诉你的 agent 怎么读一个代码库、
   在 WireMagic 里把架构画出来。
 - [`docs/tools.md`](docs/tools.md)：应用提供给 agent 的 39 个工具（英文）。
 - [`examples/`](examples/)：agent 照着真实代码库画的三张图（SQLite、Redis、Kubernetes），是能直接打开的

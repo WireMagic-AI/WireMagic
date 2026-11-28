@@ -1,0 +1,15 @@
+{
+  "name": "wiremagic",
+  "description": "WireMagic plugins for drawing on a shared canvas with your AI agent.",
+  "owner": {
+    "name": "WireMagic",
+    "url": "https://wiremagic.ai"
+  },
+  "plugins": [
+    {
+      "name": "wiremagic",
+      "source": "./plugins/wiremagic",
+      "description": "Skills for drawing on the WireMagic canvas from your AI agent: map a repository's real architecture into native, editable diagram objects you can fix by hand."
+    }
+  ]
+}

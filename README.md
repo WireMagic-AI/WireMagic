@@ -25,6 +25,17 @@ hand. When you change something, the agent can read exactly what you changed.
 Automatic setup works for Claude Code, Cursor and Codex. For any other MCP client, use
 **Copy connection config** in the same panel.
 
+## Add the drawing skill to your agent
+
+The `draw-my-project` skill teaches your agent to read a repository and draw its architecture
+with a file behind every box and arrow. Install it as a plugin:
+
+- **Claude Code** (2.1.275 or later): `/plugin install wiremagic --marketplace WireMagic-AI/WireMagic`
+- **Codex**: `codex plugin marketplace add WireMagic-AI/WireMagic`, then
+  `codex plugin add wiremagic@wiremagic`
+- **DeepSeek Harness**: use the [dsh-wiremagic](https://github.com/WireMagic-AI/dsh-wiremagic)
+  plugin.
+
 ## What the agent can do
 
 - **Draw with native objects.** 93 controls: interface wireframes, flow shapes, architecture
@@ -121,7 +132,7 @@ The agent connection is in beta.
 
 WireMagic itself is not open source. This repository is its public home:
 
-- [`skills/draw-my-project`](skills/draw-my-project/SKILL.md): a skill that tells your agent how
+- [`plugins/wiremagic`](plugins/wiremagic/skills/draw-my-project/SKILL.md): a skill that tells your agent how
   to read a codebase and draw its architecture in WireMagic.
 - [`docs/tools.md`](docs/tools.md): the 39 tools the app offers a connected agent.
 - [`examples/`](examples/): three diagrams an agent drew from real codebases (SQLite, Redis and

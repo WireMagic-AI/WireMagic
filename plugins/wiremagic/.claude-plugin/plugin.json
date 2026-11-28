@@ -1,0 +1,21 @@
+{
+  "name": "wiremagic",
+  "displayName": "WireMagic",
+  "version": "1.1.0",
+  "description": "Skills for drawing on the WireMagic canvas from your AI agent: map a repository's real architecture into native, editable diagram objects you can fix by hand.",
+  "author": {
+    "name": "WireMagic",
+    "url": "https://wiremagic.ai"
+  },
+  "homepage": "https://wiremagic.ai",
+  "repository": "https://github.com/WireMagic-AI/WireMagic",
+  "license": "MIT",
+  "keywords": [
+    "wiremagic",
+    "diagram",
+    "architecture",
+    "wireframe",
+    "mcp",
+    "canvas"
+  ]
+}

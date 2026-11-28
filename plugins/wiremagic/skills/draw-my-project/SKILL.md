@@ -13,9 +13,11 @@ that every box and line is backed by something in the repository.
 
 WireMagic is a desktop app the user has open. You draw through its MCP tools (their names start
 with `wiremagic_`). If those tools are not available, or `wiremagic_get_bridge_state` reports
-that the app is not running or is read-only, stop and tell the user what to do: open WireMagic,
-then **Settings → Agent Bridge (MCP)**, choose **Allow editing**, press **Configure** for this
-client, and restart the client.
+that the app is not running or is read-only, stop and tell the user what to do: install WireMagic
+from https://wiremagic.ai if they do not have it, open it, choose **Connect your AI agent** on the
+start panel (it is also under **Settings → Agent Bridge (MCP)**), press **Turn on** if the
+connection is off or **Let it draw** if it is read only, pick this agent, press **Set up
+automatically**, and restart this client.
 
 ## 1. Read the project before drawing anything
 
