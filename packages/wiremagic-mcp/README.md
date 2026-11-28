@@ -1,4 +1,4 @@
-# wiremagic-mcp
+# @wiremagic/mcp
 
 Connect MCP clients that start local (stdio) servers to the [WireMagic](https://wiremagic.ai)
 canvas running on your computer.
@@ -25,7 +25,7 @@ clients: it runs as a small stdio server and passes everything through to the ap
      "mcpServers": {
        "wiremagic": {
          "command": "npx",
-         "args": ["-y", "wiremagic-mcp@0.1.0"],
+         "args": ["-y", "@wiremagic/mcp@0.1.0"],
          "env": {
            "WIREMAGIC_MCP_URL": "http://127.0.0.1:14712/mcp",
            "WIREMAGIC_MCP_TOKEN": "<the part after Bearer in the copied config>",
@@ -49,7 +49,7 @@ client starts servers inside a project folder, either set the server's working d
 to your home folder, or install once and start the installed program by its absolute path:
 
 ```sh
-npm install --global wiremagic-mcp@0.1.0
+npm install --global @wiremagic/mcp@0.1.0
 which wiremagic-mcp        # on Windows: where wiremagic-mcp
 ```
 

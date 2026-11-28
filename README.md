@@ -109,6 +109,29 @@ url = "http://127.0.0.1:<port>/mcp"
 http_headers = { "Authorization" = "Bearer <token>" }
 ```
 
+Clients that only start local (stdio) servers
+
+Use [`@wiremagic/mcp`](packages/wiremagic-mcp), which runs with `npx` and passes everything through
+to the app. Put it in your user-level configuration, not in a project file:
+
+```json
+{
+  "mcpServers": {
+    "wiremagic": {
+      "command": "npx",
+      "args": ["-y", "@wiremagic/mcp@0.1.0"],
+      "env": {
+        "WIREMAGIC_MCP_URL": "http://127.0.0.1:<port>/mcp",
+        "WIREMAGIC_MCP_TOKEN": "<token>",
+        "NODE_DEBUG": ""
+      }
+    }
+  }
+}
+```
+
+Its [README](packages/wiremagic-mcp/README.md) covers safer launch options and error codes.
+
 The token is a secret. Paste it only into clients you trust.
 
 ## Limits today
@@ -135,6 +158,8 @@ WireMagic itself is not open source. This repository is its public home:
 - [`plugins/wiremagic`](plugins/wiremagic/skills/draw-my-project/SKILL.md): a skill that tells your agent how
   to read a codebase and draw its architecture in WireMagic.
 - [`docs/tools.md`](docs/tools.md): the 39 tools the app offers a connected agent.
+- [`packages/wiremagic-mcp`](packages/wiremagic-mcp): the `npx` entry for MCP clients that start
+  local (stdio) servers, published to npm as `@wiremagic/mcp`.
 - [`examples/`](examples/): three diagrams an agent drew from real codebases (SQLite, Redis and
   Kubernetes), as WireMagic files you can open, each with the source lines behind every arrow.
 - [Issues](../../issues): questions, bugs and requests.

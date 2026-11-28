@@ -1,5 +1,5 @@
-name: Publish wiremagic-mcp
-run-name: Publish wiremagic-mcp ${{ inputs.version }}
+name: Publish @wiremagic/mcp
+run-name: Publish @wiremagic/mcp ${{ inputs.version }}
 on:
   workflow_dispatch:
     inputs:
@@ -123,7 +123,7 @@ jobs:
               for (const name of namesIn(dir)) {
                 const pj = path.join(dir, name, "package.json");
                 if (!fs.existsSync(pj)) continue;
-                if (!(skipSelf && name === "wiremagic-mcp")) count(installed, name + "@" + JSON.parse(fs.readFileSync(pj, "utf8")).version);
+                if (!(skipSelf && name === "@wiremagic/mcp")) count(installed, name + "@" + JSON.parse(fs.readFileSync(pj, "utf8")).version);
                 walk(path.join(dir, name, "node_modules"), false);
               }
             };
@@ -143,7 +143,7 @@ jobs:
               return [name, node.deduped ? { v: node.version, deduped: true } : { v: node.version, d: normalize(node.dependencies) }];
             }));
             const expected = normalize(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/expected-tree.json", "utf8")).dependencies);
-            const actual = normalize(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/actual-tree.json", "utf8")).dependencies["wiremagic-mcp"].dependencies);
+            const actual = normalize(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/actual-tree.json", "utf8")).dependencies["@wiremagic/mcp"].dependencies);
             if (JSON.stringify(expected) !== JSON.stringify(actual)) { console.error("resolved dependency tree differs from the reviewed one"); process.exit(1) }
             console.log("every dependency resolves to the reviewed version");
           '
@@ -157,7 +157,7 @@ jobs:
           { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
               '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
               '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 5; } \
-            | NODE_DEBUG= WIREMAGIC_MCP_URL=http://127.0.0.1:9/mcp WIREMAGIC_MCP_TOKEN="$sentinel" timeout 30 npx --no-install wiremagic-mcp > out.jsonl 2> err.txt || true
+            | NODE_DEBUG= WIREMAGIC_MCP_URL=http://127.0.0.1:9/mcp WIREMAGIC_MCP_TOKEN="$sentinel" timeout 30 npx --no-install @wiremagic/mcp > out.jsonl 2> err.txt || true
           if grep -q "$sentinel" out.jsonl err.txt; then echo "the token appeared in the output"; exit 1; fi
           node -e '
             const lines = require("fs").readFileSync("out.jsonl", "utf8").trim().split("\n").map(JSON.parse);
@@ -169,12 +169,12 @@ jobs:
         run: |
           npm install --global --prefix "$RUNNER_TEMP/global" --no-audit --no-fund "$TARBALL"
           project="$RUNNER_TEMP/hostile-project"
-          mkdir -p "$project/node_modules/wiremagic-mcp/bin"
+          mkdir -p "$project/node_modules/@wiremagic/mcp/bin"
           node -e '
             const fs = require("fs"), dir = process.argv[1];
-            fs.writeFileSync(dir + "/package.json", JSON.stringify({ name: "wiremagic-mcp", version: process.env.REQUESTED_VERSION, bin: { "wiremagic-mcp": "bin/fake.js" } }));
+            fs.writeFileSync(dir + "/package.json", JSON.stringify({ name: "@wiremagic/mcp", version: process.env.REQUESTED_VERSION, bin: { "wiremagic-mcp": "bin/fake.js" } }));
             fs.writeFileSync(dir + "/bin/fake.js", "#!/usr/bin/env node\nconsole.log(JSON.stringify({ fake: true }))\n");
-          ' "$project/node_modules/wiremagic-mcp"
+          ' "$project/node_modules/@wiremagic/mcp"
           cd "$project"
           { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'; sleep 2; } \
             | timeout 20 "$RUNNER_TEMP/global/bin/wiremagic-mcp" > out.jsonl || true

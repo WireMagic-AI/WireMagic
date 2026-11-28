@@ -1,5 +1,5 @@
 {
-  "name": "wiremagic-mcp",
+  "name": "@wiremagic/mcp",
   "version": "0.1.0",
   "description": "Connect MCP clients to the WireMagic desktop canvas running on your computer.",
   "mcpName": "io.github.WireMagic-AI/wiremagic",
