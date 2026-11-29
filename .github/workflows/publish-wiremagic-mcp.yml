@@ -93,7 +93,7 @@ jobs:
             const files = p.files.map((f) => f.path).sort();
             const expected = ["LICENSE", "README.md", "bin/wiremagic-mcp.mjs", "catalog/catalog.json",
               "npm-shrinkwrap.json", "package.json", "src/config.mjs", "src/diagnostics.mjs",
-              "src/directFetch.mjs", "src/main.mjs", "src/proxy.mjs", "src/upstream.mjs"].sort();
+              "src/directFetch.mjs", "src/main.mjs", "src/proxy.mjs", "src/upstream.mjs", "src/wake.mjs"].sort();
             if (JSON.stringify(files) !== JSON.stringify(expected)) {
               console.error("packed files differ:\n" + files.join("\n")); process.exit(1)
             }
