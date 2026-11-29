@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createProxy } from '../src/proxy.mjs'
+import { createUpstream } from '../src/upstream.mjs'
 import { startFakeApp } from './fakeApp.mjs'
 
 const TOKEN = 'SENTINELTOKEN_abcdefghijklmnopqrstuvwxyz012'
@@ -141,3 +142,138 @@ test('gives up at the deadline with nothing sent when the woken app never answer
     await session.close()
   }
 })
+
+/** A waker whose app comes up only when the test says so. */
+function heldWaker(port) {
+  const waker = {
+    launches: 0,
+    app: null,
+    launch() {
+      waker.launches += 1
+      return true
+    },
+    async start() {
+      waker.app = await startFakeApp({ token: TOKEN, port })
+    }
+  }
+  return waker
+}
+
+test('of two calls waiting for the woken app, one that expired is never sent and the other runs once', async () => {
+  const port = await closedPort()
+  const waker = heldWaker(port)
+  const session = await connectClient({ port, waker, timeouts: { ...WAKE, callMs: 900 } })
+  try {
+    const first = session.client.callTool({ name: 'wiremagic_create_controls', arguments: {} })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const second = session.client.callTool({ name: 'wiremagic_get_project_state', arguments: {} })
+    // The first call's time runs out at 900 ms; the app comes up at about 1 s, within the second's.
+    assert.match(textOf(await first), /^\[WM_APP_WAKE_TIMEOUT\]/)
+    await waker.start()
+    const surviving = await second
+    assert.equal(surviving.isError, undefined)
+    assert.deepEqual(waker.app.state.calls, ['wiremagic_get_project_state'])
+  } finally {
+    await session.close()
+    await waker.app?.close()
+  }
+})
+
+test('of two calls waiting for the woken app, one the client cancelled is never sent', async () => {
+  const port = await closedPort()
+  const waker = heldWaker(port)
+  const session = await connectClient({ port, waker })
+  try {
+    const cancel = new AbortController()
+    const first = session.client
+      .callTool({ name: 'wiremagic_create_controls', arguments: {} }, undefined, { signal: cancel.signal })
+      .catch(() => null)
+    const second = session.client.callTool({ name: 'wiremagic_get_project_state', arguments: {} })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    cancel.abort()
+    await first
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await waker.start()
+    await second
+    assert.deepEqual(waker.app.state.calls, ['wiremagic_get_project_state'])
+  } finally {
+    await session.close()
+    await waker.app?.close()
+  }
+})
+
+test('a stalled handshake is not a refusal: the app is never started, and cancelling ends the call', async () => {
+  // Accepts connections and never answers: the handshake stalls instead of being refused.
+  const sockets = new Set()
+  const server = http.createServer(() => {})
+  server.on('connection', (socket) => sockets.add(socket))
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const waker = heldWaker(port)
+  const session = await connectClient({ port, waker, timeouts: { ...WAKE, connectMs: 3_000 } })
+  try {
+    const cancel = new AbortController()
+    const started = Date.now()
+    const call = session.client
+      .callTool({ name: 'wiremagic_create_controls', arguments: {} }, undefined, { signal: cancel.signal })
+      .catch(() => null)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    cancel.abort()
+    await call
+    assert.ok(Date.now() - started < 1_500)
+    assert.equal(waker.launches, 0)
+  } finally {
+    await session.close()
+    for (const socket of sockets) socket.destroy()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('a call whose time ran out while the tool list was refreshed is not sent', async () => {
+  const app = await startFakeApp({ token: TOKEN })
+  const session = await connectClient({ port: app.port, waker: null, timeouts: { ...WAKE, connectMs: 2_000, callMs: 600 } })
+  try {
+    await session.client.callTool({ name: 'wiremagic_get_project_state', arguments: {} })
+    // The app now offers a tool this session has not seen; reading the list takes past the call's time.
+    app.addToolSilently()
+    const [sessionId] = app.sessionIds()
+    app.state.delayListForSession = sessionId
+    app.state.delayListMs = 900
+    const result = await session.client.callTool({ name: 'wiremagic_added_later', arguments: {} })
+    assert.equal(result.isError, true)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    assert.deepEqual(app.state.calls, ['wiremagic_get_project_state'])
+  } finally {
+    await session.close()
+    await app.close()
+  }
+})
+
+test('a call the client cancelled before the refusal arrived never starts the app', async () => {
+  // The connection is refused only after 300 ms; the client gives up at 100 ms.
+  const refused = () =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
+  const fetchImpl = () => new Promise((_, reject) => setTimeout(() => reject(refused()), 300))
+  const waker = { launches: 0, launch() { waker.launches += 1; return true } }
+  const upstream = createUpstream({
+    endpoint: 'http://127.0.0.1:9/mcp',
+    authorization: `Bearer ${TOKEN}`,
+    clientVersion: { name: 'test-client', version: '1.0.0' },
+    fetchImpl,
+    timeouts: WAKE,
+    waker
+  })
+  try {
+    const cancel = new AbortController()
+    const call = upstream
+      .callTool({ name: 'wiremagic_create_controls', arguments: {} }, cancel.signal)
+      .catch((error) => error)
+    setTimeout(() => cancel.abort(), 100)
+    await call
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    assert.equal(waker.launches, 0)
+  } finally {
+    await upstream.close()
+  }
+})
+

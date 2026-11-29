@@ -146,6 +146,21 @@ function beforeDeadline(promise, deadline) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
+/** Rejects with `failure` as soon as `signal` aborts; the work itself may go on unobserved. */
+function untilAborted(promise, signal, failure) {
+  if (!signal) return promise
+  if (signal.aborted) {
+    promise.catch(() => {})
+    return Promise.reject(failure())
+  }
+  let onAbort
+  const aborted = new Promise((_, reject) => {
+    onAbort = () => reject(failure())
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  return Promise.race([promise, aborted]).finally(() => signal.removeEventListener('abort', onAbort))
+}
+
 /**
  * Creates the connection manager for one validated `{ endpoint, authorization }` pair.
  * `onToolsUpdated(tools)` runs whenever the current session's tool list changes.
@@ -437,13 +452,23 @@ export function createUpstream({
   }
 
   /** Starts the app and waits until it accepts a session; nothing has been sent yet. */
+  /** A call that was cancelled or ran out of time: nothing is started and nothing is sent. */
+  const notSent = () => new UpstreamFailure('WM_APP_WAKE_TIMEOUT')
+
+  /** Throws when the client gave up on this call or its time ran out. */
+  function stillWanted(deadline, signal) {
+    if (signal?.aborted || Date.now() >= deadline) throw notSent()
+  }
+
   async function waitForWokenApp(deadline, signal) {
+    // A call the client already gave up never starts the app.
+    stillWanted(deadline, signal)
     waker.launch()
     for (;;) {
-      if (signal?.aborted) throw new UpstreamFailure('WM_APP_NOT_RUNNING')
-      if (Date.now() >= deadline) throw new UpstreamFailure('WM_APP_WAKE_TIMEOUT')
+      stillWanted(deadline, signal)
       try {
-        await connect(Math.min(deadline, Date.now() + timeouts.connectMs))
+        await untilAborted(connect(Math.min(deadline, Date.now() + timeouts.connectMs)), signal, notSent)
+        waker.reached?.()
         return
       } catch (error) {
         if (!refusedBeforeSend(error)) throw error
@@ -461,8 +486,14 @@ export function createUpstream({
     for (let attempt = 0; ; attempt += 1) {
       let session
       try {
-        const connected = await connect(Math.min(deadline, Date.now() + timeouts.connectMs))
-        session = await confirmAvailable(connected, params.name)
+        stillWanted(deadline, signal)
+        const connected = await untilAborted(
+          connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
+          signal,
+          notSent
+        )
+        waker?.reached?.()
+        session = await untilAborted(confirmAvailable(connected, params.name), signal, notSent)
       } catch (error) {
         if (!canWake(error)) throw error
         woke = true
@@ -470,6 +501,9 @@ export function createUpstream({
         continue
       }
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
+      // Checked right before sending: a refresh or a wake may have used up the time, or the client
+      // may have cancelled meanwhile. Nothing reaches the app then.
+      stillWanted(deadline, signal)
       try {
         // The app stops waiting for its canvas before this deadline and never sends the call after it.
         const sent = { ...params, _meta: { ...params._meta, [DEADLINE_META_KEY]: deadline } }

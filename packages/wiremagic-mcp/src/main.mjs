@@ -43,7 +43,9 @@ export async function run() {
   const pkg = readJson('../package.json')
   // Run by WireMagic itself, the entry uses that app's own tool list and may open it on demand.
   const waker = createAppWaker()
-  const catalog = (waker && readAppCatalog()) || readJson('../catalog/catalog.json')
+  // Inside the app, the catalog it was built with sits beside this entry; without it the tool list
+  // simply waits for the app. Through npx, the package ships its own.
+  const catalog = waker ? (readAppCatalog() ?? { tools: [] }) : readJson('../catalog/catalog.json')
   const proxy = createProxy({ env: process.env, catalog, version: pkg.version, waker })
   const transport = new StdioServerTransport()
   let closing = false
