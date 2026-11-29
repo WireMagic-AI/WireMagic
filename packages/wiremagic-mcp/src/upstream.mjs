@@ -511,6 +511,8 @@ export function createUpstream({
         if (!canWake(error)) throw error
         woke = true
         await waitForWokenApp(deadline, signal)
+        // It returns only once connected: the start finished, so later hold-ups are a busy app.
+        reached = true
         continue
       }
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
@@ -536,6 +538,7 @@ export function createUpstream({
           // Refused before anything was sent: the app quit since this session opened.
           woke = true
           await waitForWokenApp(deadline, signal)
+          reached = true
           continue
         }
         if (failure === 'retry-session' && attempt === 0) continue
