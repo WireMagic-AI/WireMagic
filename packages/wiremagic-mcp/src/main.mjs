@@ -15,6 +15,15 @@ function readJson(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'))
 }
 
+/**
+ * This entry's version. A single-file build (the copy WireMagic ships in its resources) has it
+ * written in as WIREMAGIC_MCP_BUNDLED_VERSION, since no package.json travels with it.
+ */
+function entryVersion() {
+  if (typeof WIREMAGIC_MCP_BUNDLED_VERSION === 'string') return WIREMAGIC_MCP_BUNDLED_VERSION
+  return readJson('../package.json').version
+}
+
 /** The tool list shipped with the WireMagic build running this entry, if it has one. */
 function readAppCatalog() {
   const file = appCatalogPath(process.execPath, process.platform)
@@ -40,13 +49,12 @@ export async function run() {
     return
   }
 
-  const pkg = readJson('../package.json')
   // Run by WireMagic itself, the entry uses that app's own tool list and may open it on demand.
   const waker = createAppWaker()
   // Inside the app, the catalog it was built with sits beside this entry; without it the tool list
   // simply waits for the app. Through npx, the package ships its own.
   const catalog = waker ? (readAppCatalog() ?? { tools: [] }) : readJson('../catalog/catalog.json')
-  const proxy = createProxy({ env: process.env, catalog, version: pkg.version, waker })
+  const proxy = createProxy({ env: process.env, catalog, version: entryVersion(), waker })
   const transport = new StdioServerTransport()
   let closing = false
   const shutdown = async () => {
