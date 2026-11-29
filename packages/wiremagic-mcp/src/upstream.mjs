@@ -478,7 +478,12 @@ export function createUpstream({
         waker.reached?.()
         return
       } catch (error) {
-        if (!refusedBeforeSend(error)) throw error
+        if (!refusedBeforeSend(error)) {
+          // Out of the call's time while still waiting for the start, however the last attempt
+          // ended (it may run into the deadline itself): the start did not finish.
+          if (Date.now() >= deadline) throw notSent('WM_APP_WAKE_TIMEOUT')()
+          throw error
+        }
       }
       const pause = Math.min(timeouts.wakePollMs ?? 500, Math.max(0, deadline - Date.now()))
       await new Promise((resolve) => setTimeout(resolve, pause))

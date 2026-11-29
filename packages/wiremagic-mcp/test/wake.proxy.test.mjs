@@ -279,6 +279,42 @@ test('a call the client cancelled before the refusal arrived never starts the ap
   }
 })
 
+test('a wake whose last connection attempt runs into the deadline reports an unfinished start', async () => {
+  // Refused until the app is started; then every attempt hangs, as on a machine too busy to answer
+  // before the call's time is up. The attempt fails at the deadline itself, not with a refusal.
+  const refused = () =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
+  let started = false
+  const fetchImpl = () => (started ? new Promise(() => {}) : Promise.reject(refused()))
+  const waker = {
+    launches: 0,
+    launch() {
+      waker.launches += 1
+      setTimeout(() => {
+        started = true
+      }, 150)
+      return true
+    }
+  }
+  const upstream = createUpstream({
+    endpoint: 'http://127.0.0.1:9/mcp',
+    authorization: `Bearer ${TOKEN}`,
+    clientVersion: { name: 'test-client', version: '1.0.0' },
+    fetchImpl,
+    timeouts: { ...WAKE, connectMs: 5_000, callMs: 600 },
+    waker
+  })
+  try {
+    const failure = await upstream
+      .callTool({ name: 'wiremagic_create_controls', arguments: {} })
+      .then(() => null, (error) => error)
+    assert.equal(waker.launches, 1)
+    assert.equal(failure?.code, 'WM_APP_WAKE_TIMEOUT')
+  } finally {
+    await upstream.close()
+  }
+})
+
 test('after a wake reached the app, a call that then runs out of time reports a busy app', async () => {
   const port = await closedPort()
   const waker = heldWaker(port)
