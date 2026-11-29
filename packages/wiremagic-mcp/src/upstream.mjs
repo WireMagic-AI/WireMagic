@@ -38,6 +38,9 @@ export const TIMEOUTS = Object.freeze({
 })
 
 // Headers the SDK itself sets, plus the one credential header this entry adds.
+/** The request _meta key WireMagic reads this call's deadline from (epoch ms). */
+export const DEADLINE_META_KEY = 'wiremagic.ai/deadline'
+
 const ALLOWED_HEADERS = new Set([
   'accept',
   'content-type',
@@ -468,8 +471,10 @@ export function createUpstream({
       }
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
       try {
+        // The app stops waiting for its canvas before this deadline and never sends the call after it.
+        const sent = { ...params, _meta: { ...params._meta, [DEADLINE_META_KEY]: deadline } }
         return await track(session, () =>
-          session.client.request({ method: 'tools/call', params }, CallToolResultSchema, {
+          session.client.request({ method: 'tools/call', params: sent }, CallToolResultSchema, {
             timeout: Math.max(1, deadline - Date.now()),
             signal
           })

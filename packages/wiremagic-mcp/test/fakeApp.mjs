@@ -16,6 +16,7 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
   const state = {
     executed: [],
     calls: [],
+    callMeta: [],
     cancelled: 0,
     abortedRequests: [],
     initializeCount: 0,
@@ -153,7 +154,10 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
         await new Promise((resolve) => setTimeout(resolve, state.delayListMs))
       }
     }
-    if (req.method === 'POST' && body?.method === 'tools/call') state.calls.push(body.params?.name)
+    if (req.method === 'POST' && body?.method === 'tools/call') {
+      state.calls.push(body.params?.name)
+      state.callMeta.push(body.params?._meta ?? null)
+    }
     if (req.method === 'POST' && body?.method === 'tools/call' && state.redirectCalls) {
       // Answer every call with a redirect back to the same endpoint, without running it.
       res.writeHead(307, { location: `http://127.0.0.1:${httpServer.address().port}/mcp` }).end()

@@ -116,6 +116,25 @@ test('live tools and app results pass through unchanged, including title, annota
   }
 })
 
+test('a forwarded call tells the app when the entry gives up, keeping the client _meta', async () => {
+  const app = await startFakeApp({ token: TOKEN })
+  const session = await connectClient({ env: envFor(app) })
+  try {
+    const before = Date.now()
+    await session.client.callTool({
+      name: 'wiremagic_get_project_state',
+      arguments: {},
+      _meta: { progressToken: 'p1' }
+    })
+    const [meta] = app.state.callMeta
+    assert.equal(meta.progressToken, 'p1')
+    assert.ok(meta['wiremagic.ai/deadline'] > before)
+  } finally {
+    await session.close()
+    await app.close()
+  }
+})
+
 test('an invalid-argument answer from the app reaches the client exactly as a direct client sees it', async () => {
   const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
   const app = await startFakeApp({ token: TOKEN })
