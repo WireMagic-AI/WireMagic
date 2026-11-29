@@ -79,7 +79,13 @@ export function refusedBeforeSend(error) {
   return false
 }
 
-class DeadlineExceeded extends Error {}
+/** A deadline passed; `deadline` says which one, since attempts are shared between callers. */
+class DeadlineExceeded extends Error {
+  constructor(deadline) {
+    super('deadline exceeded')
+    this.deadline = deadline
+  }
+}
 
 function networkCode(error) {
   let current = error
@@ -137,11 +143,11 @@ function beforeDeadline(promise, deadline) {
   if (remaining <= 0) {
     // The work may already be running; its own failure must not go unobserved.
     promise.catch(() => {})
-    return Promise.reject(new DeadlineExceeded())
+    return Promise.reject(new DeadlineExceeded(deadline))
   }
   let timer
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new DeadlineExceeded()), remaining)
+    timer = setTimeout(() => reject(new DeadlineExceeded(deadline)), remaining)
   })
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
@@ -239,7 +245,7 @@ export function createUpstream({
     let cursor
     do {
       const remaining = deadline - Date.now()
-      if (remaining <= 0) throw new DeadlineExceeded()
+      if (remaining <= 0) throw new DeadlineExceeded(deadline)
       const page = await track(session, () =>
         session.client.request(
           { method: 'tools/list', params: cursor ? { cursor } : {} },
@@ -469,18 +475,22 @@ export function createUpstream({
     waker.launch()
     for (;;) {
       stillWanted(deadline, signal, 'WM_APP_WAKE_TIMEOUT')
-      const attemptDeadline = Math.min(deadline, Date.now() + timeouts.connectMs)
       try {
-        await untilAborted(connect(attemptDeadline), signal, notSent('WM_APP_WAKE_TIMEOUT'))
+        await untilAborted(
+          connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
+          signal,
+          notSent('WM_APP_WAKE_TIMEOUT')
+        )
         waker.reached?.()
         return
       } catch (error) {
         if (!refusedBeforeSend(error)) {
-          // An attempt stopped by the call's own deadline means the start did not finish in time.
-          // Judged by which deadline bounded the attempt, not by the clock: a timer may fire a
-          // millisecond before Date.now() reaches it.
+          // Stopped by this call's own deadline: the start did not finish in time. Judged by the
+          // deadline the error names, not by the clock (a timer may fire a millisecond before
+          // Date.now() reaches it) and not by any deadline: an attempt this wait joined may carry
+          // another caller's, earlier one, and then the app is busy, not still starting.
           const stoppedByCallDeadline =
-            attemptDeadline === deadline && error?.cause instanceof DeadlineExceeded
+            error?.cause instanceof DeadlineExceeded && error.cause.deadline === deadline
           if (stoppedByCallDeadline) throw notSent('WM_APP_WAKE_TIMEOUT')()
           throw error
         }

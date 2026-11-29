@@ -315,6 +315,40 @@ test('a wake whose last connection attempt runs into the deadline reports an unf
   }
 })
 
+test("a wake that joins another caller's attempt reports a busy app when that attempt's own deadline ends it", async () => {
+  // Refused until the app is started; then attempts hang. A tool-list read starts one at 200 ms
+  // (its own deadline 1000 ms); the wake's next poll, at about 500 ms with the call's deadline of
+  // 1200 ms as its limit, joins it. That attempt's deadline, not the call's, is what ends it.
+  const refused = () =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
+  let started = false
+  const fetchImpl = () => (started ? new Promise(() => {}) : Promise.reject(refused()))
+  const waker = { launches: 0, launch() { waker.launches += 1; return true } }
+  const upstream = createUpstream({
+    endpoint: 'http://127.0.0.1:9/mcp',
+    authorization: `Bearer ${TOKEN}`,
+    clientVersion: { name: 'test-client', version: '1.0.0' },
+    fetchImpl,
+    timeouts: { ...WAKE, connectMs: 800, callMs: 1_200, wakePollMs: 500 },
+    waker
+  })
+  try {
+    const began = Date.now()
+    const call = upstream
+      .callTool({ name: 'wiremagic_create_controls', arguments: {} })
+      .then(() => null, (error) => error)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    started = true
+    const list = upstream.listTools(3_000).catch(() => null)
+    const failure = await call
+    await list
+    assert.equal(failure?.code, 'WM_APP_BUSY')
+    assert.ok(Date.now() - began < 1_150, 'ended by the joined attempt, before the call deadline')
+  } finally {
+    await upstream.close()
+  }
+})
+
 test('after a wake reached the app, a call that then runs out of time reports a busy app', async () => {
   const port = await closedPort()
   const waker = heldWaker(port)
