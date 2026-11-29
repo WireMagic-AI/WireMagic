@@ -8,6 +8,7 @@ import {
   wakeEnvironment,
   wakeTarget
 } from '../src/wake.mjs'
+import { offlineCatalog } from '../src/main.mjs'
 
 const APP_ENV = { ELECTRON_RUN_AS_NODE: '1' }
 const ELECTRON = { node: '22.22.1', electron: '39.8.10' }
@@ -148,4 +149,14 @@ describe('wake', () => {
     assert.equal(waker.launch(), true)
     assert.equal(calls.length, 3)
   })
+
+  it('offers a tool list while the app is closed, falling back to the package catalog inside the app', () => {
+    const app = { tools: [{ name: 'from_app' }] }
+    const pkg = { tools: [{ name: 'from_package' }] }
+    assert.equal(offlineCatalog({ inApp: true, appCatalog: app, packageCatalog: pkg }), app)
+    assert.equal(offlineCatalog({ inApp: true, appCatalog: null, packageCatalog: pkg }), pkg)
+    assert.deepEqual(offlineCatalog({ inApp: true, appCatalog: null, packageCatalog: null }), { tools: [] })
+    assert.equal(offlineCatalog({ inApp: false, appCatalog: app, packageCatalog: pkg }), pkg)
+  })
 })
+

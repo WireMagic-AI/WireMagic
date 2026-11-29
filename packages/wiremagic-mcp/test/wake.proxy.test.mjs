@@ -241,6 +241,8 @@ test('a call whose time ran out while the tool list was refreshed is not sent', 
     app.state.delayListMs = 900
     const result = await session.client.callTool({ name: 'wiremagic_added_later', arguments: {} })
     assert.equal(result.isError, true)
+    // The app is running, only slow: it is reported busy, not as a start that failed.
+    assert.match(textOf(result), /^\[WM_APP_BUSY\]/)
     await new Promise((resolve) => setTimeout(resolve, 400))
     assert.deepEqual(app.state.calls, ['wiremagic_get_project_state'])
   } finally {

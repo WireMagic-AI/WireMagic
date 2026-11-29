@@ -35,6 +35,25 @@ function readAppCatalog() {
   }
 }
 
+/** The package's own catalog, or null when it is not beside this file (a single-file build). */
+function readPackageCatalog() {
+  try {
+    return readJson('../catalog/catalog.json')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The tool list this entry offers while the app is not running. Inside the app it is the catalog the
+ * app was built with, else the package's own; an empty list would leave an agent nothing to call,
+ * so nothing would ever wake the app. Through npx the package catalog must be there.
+ */
+export function offlineCatalog({ inApp, appCatalog, packageCatalog }) {
+  if (!inApp) return packageCatalog
+  return appCatalog ?? packageCatalog ?? { tools: [] }
+}
+
 function failAndExit() {
   reportAndExit('WM_UPSTREAM_ERROR')
 }
@@ -53,7 +72,11 @@ export async function run() {
   const waker = createAppWaker()
   // Inside the app, the catalog it was built with sits beside this entry; without it the tool list
   // simply waits for the app. Through npx, the package ships its own.
-  const catalog = waker ? (readAppCatalog() ?? { tools: [] }) : readJson('../catalog/catalog.json')
+  const catalog = offlineCatalog({
+    inApp: waker !== null,
+    appCatalog: waker ? readAppCatalog() : null,
+    packageCatalog: waker ? readPackageCatalog() : readJson('../catalog/catalog.json')
+  })
   const proxy = createProxy({ env: process.env, catalog, version: entryVersion(), waker })
   const transport = new StdioServerTransport()
   let closing = false

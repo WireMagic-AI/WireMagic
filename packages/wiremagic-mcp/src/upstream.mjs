@@ -452,22 +452,29 @@ export function createUpstream({
   }
 
   /** Starts the app and waits until it accepts a session; nothing has been sent yet. */
-  /** A call that was cancelled or ran out of time: nothing is started and nothing is sent. */
-  const notSent = () => new UpstreamFailure('WM_APP_WAKE_TIMEOUT')
+  /**
+   * A call that was cancelled or ran out of time is never sent, and never starts the app. `code`
+   * says what held it up: the app not running, a start that did not finish, or a busy app.
+   */
+  const notSent = (code) => () => new UpstreamFailure(code)
 
-  /** Throws when the client gave up on this call or its time ran out. */
-  function stillWanted(deadline, signal) {
-    if (signal?.aborted || Date.now() >= deadline) throw notSent()
+  /** Throws `code` when the client gave up on this call or its time ran out. */
+  function stillWanted(deadline, signal, code) {
+    if (signal?.aborted || Date.now() >= deadline) throw notSent(code)()
   }
 
   async function waitForWokenApp(deadline, signal) {
-    // A call the client already gave up never starts the app.
-    stillWanted(deadline, signal)
+    // A call the client already gave up never starts the app; the app was found not running.
+    stillWanted(deadline, signal, 'WM_APP_NOT_RUNNING')
     waker.launch()
     for (;;) {
-      stillWanted(deadline, signal)
+      stillWanted(deadline, signal, 'WM_APP_WAKE_TIMEOUT')
       try {
-        await untilAborted(connect(Math.min(deadline, Date.now() + timeouts.connectMs)), signal, notSent)
+        await untilAborted(
+          connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
+          signal,
+          notSent('WM_APP_WAKE_TIMEOUT')
+        )
         waker.reached?.()
         return
       } catch (error) {
@@ -484,16 +491,18 @@ export function createUpstream({
     let woke = false
     const canWake = (error) => waker !== null && !woke && refusedBeforeSend(error)
     for (let attempt = 0; ; attempt += 1) {
+      // Out of time after a wake: the start did not finish. Otherwise the app is running but busy.
+      const heldUp = woke ? 'WM_APP_WAKE_TIMEOUT' : 'WM_APP_BUSY'
       let session
       try {
-        stillWanted(deadline, signal)
+        stillWanted(deadline, signal, heldUp)
         const connected = await untilAborted(
           connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
           signal,
-          notSent
+          notSent(heldUp)
         )
         waker?.reached?.()
-        session = await untilAborted(confirmAvailable(connected, params.name), signal, notSent)
+        session = await untilAborted(confirmAvailable(connected, params.name), signal, notSent(heldUp))
       } catch (error) {
         if (!canWake(error)) throw error
         woke = true
@@ -503,7 +512,7 @@ export function createUpstream({
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
       // Checked right before sending: a refresh or a wake may have used up the time, or the client
       // may have cancelled meanwhile. Nothing reaches the app then.
-      stillWanted(deadline, signal)
+      stillWanted(deadline, signal, heldUp)
       try {
         // The app stops waiting for its canvas before this deadline and never sends the call after it.
         const sent = { ...params, _meta: { ...params._meta, [DEADLINE_META_KEY]: deadline } }
