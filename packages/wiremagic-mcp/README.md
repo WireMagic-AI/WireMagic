@@ -7,6 +7,10 @@ WireMagic's agent connection is a local MCP server inside the desktop app. Claud
 Cursor can be set up by the app itself (**Set up automatically**). This package is for other
 clients: it runs as a small stdio server and passes everything through to the app.
 
+From WireMagic 1.1.1 the app carries its own copy of this entry, and **Set up automatically** has
+those clients run it on WireMagic itself, so an agent can open WireMagic when it is not running.
+Started through `npx`, this package never opens the app: keep WireMagic open.
+
 ## Requirements
 
 - WireMagic 1.1.0 or later, open, with the agent connection turned on.
@@ -26,7 +30,7 @@ clients: it runs as a small stdio server and passes everything through to the ap
      "mcpServers": {
        "wiremagic": {
          "command": "npx",
-         "args": ["-y", "@wiremagic/mcp@0.1.0"],
+         "args": ["-y", "@wiremagic/mcp@0.2.0"],
          "env": {
            "WIREMAGIC_MCP_URL": "http://127.0.0.1:14712/mcp",
            "WIREMAGIC_MCP_TOKEN": "<the part after Bearer in the copied config>",
@@ -50,7 +54,7 @@ client starts servers inside a project folder, either set the server's working d
 to your home folder, or install once and start the installed program by its absolute path:
 
 ```sh
-npm install --global @wiremagic/mcp@0.1.0
+npm install --global @wiremagic/mcp@0.2.0
 which wiremagic-mcp        # on Windows: where wiremagic-mcp
 ```
 
@@ -84,6 +88,7 @@ token again.
 | `WM_NOT_CONFIGURED` | No WireMagic connection is configured for this client. |
 | `WM_CONFIG_INVALID` | The configured values are not in an accepted form. |
 | `WM_APP_NOT_RUNNING` | WireMagic is not open, or its agent connection is off. |
+| `WM_APP_WAKE_TIMEOUT` | WireMagic was opened for the request but was not ready in time; nothing was sent. |
 | `WM_TOKEN_REJECTED` | WireMagic did not accept the token; copy a fresh config. |
 | `WM_FORBIDDEN` | WireMagic refused the request; it may be read only. |
 | `WM_APP_BUSY` | WireMagic did not answer in time. |
