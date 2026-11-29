@@ -469,19 +469,19 @@ export function createUpstream({
     waker.launch()
     for (;;) {
       stillWanted(deadline, signal, 'WM_APP_WAKE_TIMEOUT')
+      const attemptDeadline = Math.min(deadline, Date.now() + timeouts.connectMs)
       try {
-        await untilAborted(
-          connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
-          signal,
-          notSent('WM_APP_WAKE_TIMEOUT')
-        )
+        await untilAborted(connect(attemptDeadline), signal, notSent('WM_APP_WAKE_TIMEOUT'))
         waker.reached?.()
         return
       } catch (error) {
         if (!refusedBeforeSend(error)) {
-          // Out of the call's time while still waiting for the start, however the last attempt
-          // ended (it may run into the deadline itself): the start did not finish.
-          if (Date.now() >= deadline) throw notSent('WM_APP_WAKE_TIMEOUT')()
+          // An attempt stopped by the call's own deadline means the start did not finish in time.
+          // Judged by which deadline bounded the attempt, not by the clock: a timer may fire a
+          // millisecond before Date.now() reaches it.
+          const stoppedByCallDeadline =
+            attemptDeadline === deadline && error?.cause instanceof DeadlineExceeded
+          if (stoppedByCallDeadline) throw notSent('WM_APP_WAKE_TIMEOUT')()
           throw error
         }
       }
