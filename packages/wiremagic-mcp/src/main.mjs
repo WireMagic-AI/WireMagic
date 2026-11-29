@@ -9,9 +9,21 @@ import { readFileSync } from 'node:fs'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { reportAndExit } from './diagnostics.mjs'
 import { createProxy } from './proxy.mjs'
+import { createAppWaker, appCatalogPath } from './wake.mjs'
 
 function readJson(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'))
+}
+
+/** The tool list shipped with the WireMagic build running this entry, if it has one. */
+function readAppCatalog() {
+  const file = appCatalogPath(process.execPath, process.platform)
+  if (!file) return null
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 function failAndExit() {
@@ -29,8 +41,10 @@ export async function run() {
   }
 
   const pkg = readJson('../package.json')
-  const catalog = readJson('../catalog/catalog.json')
-  const proxy = createProxy({ env: process.env, catalog, version: pkg.version })
+  // Run by WireMagic itself, the entry uses that app's own tool list and may open it on demand.
+  const waker = createAppWaker()
+  const catalog = (waker && readAppCatalog()) || readJson('../catalog/catalog.json')
+  const proxy = createProxy({ env: process.env, catalog, version: pkg.version, waker })
   const transport = new StdioServerTransport()
   let closing = false
   const shutdown = async () => {

@@ -21,7 +21,12 @@ export const DIAGNOSTICS = Object.freeze({
     `WIREMAGIC_MCP_TOKEN, not both forms. ${SETUP}`,
   WM_APP_NOT_RUNNING:
     'WireMagic is not running or its agent connection is turned off. Open WireMagic, choose ' +
-    '"Connect your AI agent" and press "Turn on", then try again.',
+    '"Connect your AI agent" and press "Turn on", then try again. Set this client up from that ' +
+    'panel to let agents open WireMagic themselves.',
+  WM_APP_WAKE_TIMEOUT:
+    'WireMagic was opened but its agent connection did not come up in time. The call was not ' +
+    'sent and the canvas is unchanged; try again once WireMagic is ready. If the agent ' +
+    'connection is turned off, turn it on in WireMagic\'s "Connect your AI agent" panel.',
   WM_TOKEN_REJECTED:
     'WireMagic rejected this client\'s token, probably because it was regenerated. Copy a fresh ' +
     'connection config in WireMagic and update this client\'s setting.',

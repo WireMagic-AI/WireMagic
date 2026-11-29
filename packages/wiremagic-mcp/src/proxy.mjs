@@ -55,7 +55,15 @@ function sanitizeOutgoing(transport, forwardedErrorIds) {
  * Builds the proxy. `connect(transport)` serves MCP on that transport (stdio in production).
  * Initialization and listing never wait for the app beyond a short probe.
  */
-export function createProxy({ env, catalog, version, stderr = process.stderr, fetchImpl, timeouts = TIMEOUTS }) {
+export function createProxy({
+  env,
+  catalog,
+  version,
+  stderr = process.stderr,
+  fetchImpl,
+  timeouts = TIMEOUTS,
+  waker = null
+}) {
   const config = readConnectionConfig(env)
   if (!config.ok) reportToStderr(config.code, stderr)
 
@@ -83,6 +91,7 @@ export function createProxy({ env, catalog, version, stderr = process.stderr, fe
         clientVersion: version,
         fetchImpl,
         timeouts,
+        waker,
         onToolsUpdated: publish
       })
     : null

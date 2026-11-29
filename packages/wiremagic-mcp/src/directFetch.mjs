@@ -56,7 +56,10 @@ function bodyStream(response) {
  */
 export function createDirectFetch(endpoint) {
   const target = new URL(endpoint)
-  const agent = new http.Agent({ keepAlive: true })
+  // No kept-alive sockets: after the app quits, the next request is refused at connect, which
+  // proves nothing was sent; a reset on a reused socket could not tell that apart from a request
+  // the app had already received. Loopback connections are cheap.
+  const agent = new http.Agent({ keepAlive: false })
 
   const directFetch = (input, init = {}) =>
     new Promise((resolve, reject) => {

@@ -32,7 +32,9 @@ export const TIMEOUTS = Object.freeze({
   listProbeMs: 3_000,
   // Above the app's own 15 s bridge timeout, so the app's timeout result arrives first.
   callMs: 60_000,
-  closeMs: 2_000
+  closeMs: 2_000,
+  // While a woken app starts: how often to try opening a session.
+  wakePollMs: 500
 })
 
 // Headers the SDK itself sets, plus the one credential header this entry adds.
@@ -57,11 +59,21 @@ class RedirectRefused extends Error {
 }
 
 export class UpstreamFailure extends Error {
-  constructor(code) {
-    super(code)
+  constructor(code, { cause } = {}) {
+    super(code, cause === undefined ? undefined : { cause })
     this.name = 'UpstreamFailure'
     this.code = code
   }
+}
+
+/** True when a connection was refused before any byte of a request was sent. */
+export function refusedBeforeSend(error) {
+  let current = error
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    if (typeof current.code === 'string' && NOT_REACHABLE.has(current.code)) return true
+    current = current.cause
+  }
+  return false
 }
 
 class DeadlineExceeded extends Error {}
@@ -141,7 +153,8 @@ export function createUpstream({
   clientVersion,
   onToolsUpdated = () => {},
   fetchImpl,
-  timeouts = TIMEOUTS
+  timeouts = TIMEOUTS,
+  waker = null
 }) {
   const endpointHref = new URL(endpoint).href
   const baseFetch = fetchImpl ?? createDirectFetch(endpoint)
@@ -317,7 +330,7 @@ export function createUpstream({
         session.tools = await beforeDeadline(listOn(session, deadline), deadline)
       } catch (error) {
         void shutdown(session)
-        throw new UpstreamFailure(classifyConnectFailure(error))
+        throw new UpstreamFailure(classifyConnectFailure(error), { cause: error })
       }
       if (closed || sessionGeneration !== generation) {
         void shutdown(session)
@@ -347,7 +360,9 @@ export function createUpstream({
     try {
       return await beforeDeadline(promise, deadline)
     } catch (error) {
-      throw error instanceof UpstreamFailure ? error : new UpstreamFailure(classifyConnectFailure(error))
+      throw error instanceof UpstreamFailure
+        ? error
+        : new UpstreamFailure(classifyConnectFailure(error), { cause: error })
     }
   }
 
@@ -400,7 +415,9 @@ export function createUpstream({
         if (failure === 'forward') throw new UpstreamFailure('WM_UPSTREAM_ERROR')
         const listFailure = failure === 'WM_OUTCOME_UNKNOWN' ? 'WM_APP_BUSY' : failure
         if (current === target) retire(target, { waitForInflight: failure === 'retry-session' })
-        if (failure !== 'retry-session' && current === null) throw new UpstreamFailure(listFailure)
+        if (failure !== 'retry-session' && current === null) {
+          throw new UpstreamFailure(listFailure, { cause: error })
+        }
         target = await connect(deadline)
         if (target.tools.some((tool) => tool.name === name)) return target
         continue
@@ -416,14 +433,44 @@ export function createUpstream({
     throw new UpstreamFailure('WM_APP_BUSY')
   }
 
+  /** Starts the app and waits until it accepts a session; nothing has been sent yet. */
+  async function waitForWokenApp(deadline, signal) {
+    waker.launch()
+    for (;;) {
+      if (signal?.aborted) throw new UpstreamFailure('WM_APP_NOT_RUNNING')
+      if (Date.now() >= deadline) throw new UpstreamFailure('WM_APP_WAKE_TIMEOUT')
+      try {
+        await connect(Math.min(deadline, Date.now() + timeouts.connectMs))
+        return
+      } catch (error) {
+        if (!refusedBeforeSend(error)) throw error
+      }
+      const pause = Math.min(timeouts.wakePollMs ?? 500, Math.max(0, deadline - Date.now()))
+      await new Promise((resolve) => setTimeout(resolve, pause))
+    }
+  }
+
   async function callTool(params, signal) {
+    // One deadline for the whole call: waking the app, waiting for it and the request itself.
+    const deadline = Date.now() + timeouts.callMs
+    let woke = false
+    const canWake = (error) => waker !== null && !woke && refusedBeforeSend(error)
     for (let attempt = 0; ; attempt += 1) {
-      const session = await confirmAvailable(await connect(), params.name)
+      let session
+      try {
+        const connected = await connect(Math.min(deadline, Date.now() + timeouts.connectMs))
+        session = await confirmAvailable(connected, params.name)
+      } catch (error) {
+        if (!canWake(error)) throw error
+        woke = true
+        await waitForWokenApp(deadline, signal)
+        continue
+      }
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
       try {
         return await track(session, () =>
           session.client.request({ method: 'tools/call', params }, CallToolResultSchema, {
-            timeout: timeouts.callMs,
+            timeout: Math.max(1, deadline - Date.now()),
             signal
           })
         )
@@ -433,6 +480,12 @@ export function createUpstream({
         const failure = classifyCallFailure(error)
         if (failure === 'forward') throw error
         retire(session, { waitForInflight: failure === 'retry-session' })
+        if (canWake(error)) {
+          // Refused before anything was sent: the app quit since this session opened.
+          woke = true
+          await waitForWokenApp(deadline, signal)
+          continue
+        }
         if (failure === 'retry-session' && attempt === 0) continue
         throw new UpstreamFailure(failure === 'retry-session' ? 'WM_UPSTREAM_ERROR' : failure)
       }
