@@ -279,3 +279,25 @@ test('a call the client cancelled before the refusal arrived never starts the ap
   }
 })
 
+test('after a wake reached the app, a call that then runs out of time reports a busy app', async () => {
+  const port = await closedPort()
+  const waker = heldWaker(port)
+  // The call has 1.5 s; the woken app's tool-list refresh takes about 1.6 s and then succeeds.
+  const session = await connectClient({ port, waker, timeouts: { ...WAKE, connectMs: 4_000, callMs: 1_500 } })
+  try {
+    const call = session.client.callTool({ name: 'wiremagic_added_later', arguments: {} })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await waker.start()
+    waker.app.state.slowRefreshMs = 1_600
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    // The first list (the session's) has been read; the tool appears for the refresh.
+    waker.app.addToolSilently()
+    const result = await call
+    assert.equal(result.isError, true)
+    assert.match(textOf(result), /^\[WM_APP_BUSY\]/)
+    assert.deepEqual(waker.app.state.calls, [])
+  } finally {
+    await session.close()
+    await waker.app?.close()
+  }
+})

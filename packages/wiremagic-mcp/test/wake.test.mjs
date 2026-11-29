@@ -1,14 +1,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  appCatalogPath,
   createAppWaker,
   entryBelongsToApp,
   runsOnWireMagic,
   wakeEnvironment,
   wakeTarget
 } from '../src/wake.mjs'
-import { offlineCatalog } from '../src/main.mjs'
+import { entryCatalog } from '../src/main.mjs'
 
 const APP_ENV = { ELECTRON_RUN_AS_NODE: '1' }
 const ELECTRON = { node: '22.22.1', electron: '39.8.10' }
@@ -56,12 +55,6 @@ describe('wake', () => {
       null
     )
     assert.equal(entryBelongsToApp('/opt/WireMagic/resources/elsewhere/wiremagic-mcp.mjs', LINUX_EXEC, 'linux'), false)
-  })
-
-  it('reads the catalog the app was built with beside the entry', () => {
-    assert.equal(appCatalogPath(MAC_EXEC, 'darwin'), '/Applications/WireMagic.app/Contents/Resources/agent-bridge/catalog.json')
-    assert.equal(appCatalogPath(LINUX_EXEC, 'linux'), '/opt/WireMagic/resources/agent-bridge/catalog.json')
-    assert.equal(appCatalogPath('/usr/local/bin/node', 'darwin'), null)
   })
 
   it('opens the running app bundle in the background with /usr/bin/open on macOS', () => {
@@ -150,13 +143,13 @@ describe('wake', () => {
     assert.equal(calls.length, 3)
   })
 
-  it('offers a tool list while the app is closed, falling back to the package catalog inside the app', () => {
-    const app = { tools: [{ name: 'from_app' }] }
-    const pkg = { tools: [{ name: 'from_package' }] }
-    assert.equal(offlineCatalog({ inApp: true, appCatalog: app, packageCatalog: pkg }), app)
-    assert.equal(offlineCatalog({ inApp: true, appCatalog: null, packageCatalog: pkg }), pkg)
-    assert.deepEqual(offlineCatalog({ inApp: true, appCatalog: null, packageCatalog: null }), { tools: [] })
-    assert.equal(offlineCatalog({ inApp: false, appCatalog: app, packageCatalog: pkg }), pkg)
+  it('offers the catalog shipped with this entry file, whether or not it may wake the app', () => {
+    const beside = { tools: [{ name: 'from_the_app_build' }] }
+    const packaged = { tools: [{ name: 'from_the_package' }] }
+    // A single-file build in an app (an AppImage too, which never wakes) has its catalog beside it.
+    assert.equal(entryCatalog({ beside, packaged: null }), beside)
+    assert.equal(entryCatalog({ beside: null, packaged }), packaged)
+    assert.deepEqual(entryCatalog({ beside: null, packaged: null }), { tools: [] })
   })
 })
 

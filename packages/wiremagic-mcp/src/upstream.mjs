@@ -489,20 +489,24 @@ export function createUpstream({
     // One deadline for the whole call: waking the app, waiting for it and the request itself.
     const deadline = Date.now() + timeouts.callMs
     let woke = false
+    // Reaching the app after a wake means a later hold-up is a busy app, not an unfinished start.
+    let reached = false
     const canWake = (error) => waker !== null && !woke && refusedBeforeSend(error)
     for (let attempt = 0; ; attempt += 1) {
-      // Out of time after a wake: the start did not finish. Otherwise the app is running but busy.
-      const heldUp = woke ? 'WM_APP_WAKE_TIMEOUT' : 'WM_APP_BUSY'
+      // Out of time after a wake that has not reached the app yet: the start did not finish.
+      // Otherwise the app is running but busy. Decided at each check, as `reached` changes.
+      const heldUp = () => (woke && !reached ? 'WM_APP_WAKE_TIMEOUT' : 'WM_APP_BUSY')
       let session
       try {
-        stillWanted(deadline, signal, heldUp)
+        stillWanted(deadline, signal, heldUp())
         const connected = await untilAborted(
           connect(Math.min(deadline, Date.now() + timeouts.connectMs)),
           signal,
-          notSent(heldUp)
+          notSent(heldUp())
         )
+        reached = true
         waker?.reached?.()
-        session = await untilAborted(confirmAvailable(connected, params.name), signal, notSent(heldUp))
+        session = await untilAborted(confirmAvailable(connected, params.name), signal, notSent(heldUp()))
       } catch (error) {
         if (!canWake(error)) throw error
         woke = true
@@ -512,7 +516,7 @@ export function createUpstream({
       if (!session) throw new UpstreamFailure('WM_TOOL_UNAVAILABLE')
       // Checked right before sending: a refresh or a wake may have used up the time, or the client
       // may have cancelled meanwhile. Nothing reaches the app then.
-      stillWanted(deadline, signal, heldUp)
+      stillWanted(deadline, signal, heldUp())
       try {
         // The app stops waiting for its canvas before this deadline and never sends the call after it.
         const sent = { ...params, _meta: { ...params._meta, [DEADLINE_META_KEY]: deadline } }

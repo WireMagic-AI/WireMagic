@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { reportAndExit } from './diagnostics.mjs'
 import { createProxy } from './proxy.mjs'
-import { createAppWaker, appCatalogPath } from './wake.mjs'
+import { createAppWaker } from './wake.mjs'
 
 function readJson(relative) {
   return JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'))
@@ -25,33 +25,24 @@ function entryVersion() {
 }
 
 /** The tool list shipped with the WireMagic build running this entry, if it has one. */
-function readAppCatalog() {
-  const file = appCatalogPath(process.execPath, process.platform)
-  if (!file) return null
+/** JSON beside this module, or null when the file is not there. */
+function readJsonIfPresent(relative) {
   try {
-    return JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-/** The package's own catalog, or null when it is not beside this file (a single-file build). */
-function readPackageCatalog() {
-  try {
-    return readJson('../catalog/catalog.json')
+    return readJson(relative)
   } catch {
     return null
   }
 }
 
 /**
- * The tool list this entry offers while the app is not running. Inside the app it is the catalog the
- * app was built with, else the package's own; an empty list would leave an agent nothing to call,
- * so nothing would ever wake the app. Through npx the package catalog must be there.
+ * The tool list this entry offers while the app is not running: the catalog shipped with this very
+ * file. A single-file build (the copy WireMagic carries in its resources) has it beside it, built
+ * with that app; the npm package has its own under catalog/. Which one never depends on whether this
+ * process may wake the app. An empty list would leave an agent nothing to call, so it is the last
+ * resort only.
  */
-export function offlineCatalog({ inApp, appCatalog, packageCatalog }) {
-  if (!inApp) return packageCatalog
-  return appCatalog ?? packageCatalog ?? { tools: [] }
+export function entryCatalog({ beside, packaged }) {
+  return beside ?? packaged ?? { tools: [] }
 }
 
 function failAndExit() {
@@ -70,12 +61,9 @@ export async function run() {
 
   // Run by WireMagic itself, the entry uses that app's own tool list and may open it on demand.
   const waker = createAppWaker()
-  // Inside the app, the catalog it was built with sits beside this entry; without it the tool list
-  // simply waits for the app. Through npx, the package ships its own.
-  const catalog = offlineCatalog({
-    inApp: waker !== null,
-    appCatalog: waker ? readAppCatalog() : null,
-    packageCatalog: waker ? readPackageCatalog() : readJson('../catalog/catalog.json')
+  const catalog = entryCatalog({
+    beside: readJsonIfPresent('./catalog.json'),
+    packaged: readJsonIfPresent('../catalog/catalog.json')
   })
   const proxy = createProxy({ env: process.env, catalog, version: entryVersion(), waker })
   const transport = new StdioServerTransport()

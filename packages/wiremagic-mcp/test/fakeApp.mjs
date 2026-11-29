@@ -24,6 +24,9 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
     delayInitializeMs: 0,
     hangInitializedNotification: false,
     hangToolsList: false,
+    /** Answer each session's first tools/list at once and later ones (refreshes) this much later. */
+    slowRefreshMs: 0,
+    listsBySession: new Map(),
     delayListForSession: null,
     delayListMs: 0,
     hangDelete: false,
@@ -150,6 +153,11 @@ export async function startFakeApp({ token, toolSet = 'full', port = 0 } = {}) {
     if (req.method === 'POST' && body?.method === 'notifications/cancelled') state.cancelled += 1
     if (req.method === 'POST' && body?.method === 'tools/list') {
       if (state.hangToolsList) return // never answer
+      const lists = (state.listsBySession.get(sessionId) ?? 0) + 1
+      state.listsBySession.set(sessionId, lists)
+      if (state.slowRefreshMs && lists > 1) {
+        await new Promise((resolve) => setTimeout(resolve, state.slowRefreshMs))
+      }
       if (state.delayListMs && sessionId && sessionId === state.delayListForSession) {
         await new Promise((resolve) => setTimeout(resolve, state.delayListMs))
       }

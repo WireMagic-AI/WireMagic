@@ -178,11 +178,3 @@ export function createAppWaker({
     }
   }
 }
-
-/** Where a WireMagic build keeps the tool catalog it was built with: beside this entry. */
-export function appCatalogPath(execPath, platform) {
-  const resources = appResourcesDir(execPath, platform)
-  if (!resources) return null
-  const paths = platform === 'win32' ? path.win32 : path.posix
-  return paths.join(resources, ENTRY_DIRECTORY, 'catalog.json')
-}
