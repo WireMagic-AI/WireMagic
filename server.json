@@ -3,7 +3,7 @@
   "name": "io.github.WireMagic-AI/wiremagic",
   "title": "WireMagic",
   "description": "Lets your agent draw editable wireframes and diagrams in the WireMagic desktop app.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://wiremagic.ai/",
   "repository": {
     "url": "https://github.com/WireMagic-AI/WireMagic",
@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "identifier": "@wiremagic/mcp",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
