@@ -1,0 +1,41 @@
+name: Publish to the MCP Registry
+run-name: Publish server.json to the MCP Registry
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type PUBLISH MCP REGISTRY to publish server.json
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH MCP REGISTRY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the registry grants io.github.WireMagic-AI/* to this repository's owner
+    env:
+      # The checksum is the mcp-publisher_linux_amd64.tar.gz line of registry_1.8.42_checksums.txt in
+      # https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.42. Change both together.
+      MCP_PUBLISHER_VERSION: v1.8.42
+      MCP_PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download mcp-publisher and check its SHA-256 before unpacking it
+        run: |
+          mkdir "$RUNNER_TEMP/mcp-publisher" && cd "$RUNNER_TEMP/mcp-publisher"
+          curl --fail --location --silent --show-error --output publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$MCP_PUBLISHER_SHA256  publisher.tar.gz" | sha256sum --check --strict -
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Validate server.json
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate'
+      - name: Log in with this workflow's GitHub identity
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" login github-oidc'
+      - name: Publish server.json
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish'

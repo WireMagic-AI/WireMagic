@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.WireMagic-AI/wiremagic",
+  "title": "WireMagic",
+  "description": "Lets your agent draw editable wireframes and diagrams in the WireMagic desktop app.",
+  "version": "0.2.0",
+  "websiteUrl": "https://wiremagic.ai/",
+  "repository": {
+    "url": "https://github.com/WireMagic-AI/WireMagic",
+    "source": "github",
+    "subfolder": "packages/wiremagic-mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@wiremagic/mcp",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "WIREMAGIC_MCP_URL",
+          "description": "The endpoint in the config copied from WireMagic (Connect agent > Other > Copy connection config)",
+          "placeholder": "http://127.0.0.1:14712/mcp",
+          "isRequired": true
+        },
+        {
+          "name": "WIREMAGIC_MCP_TOKEN",
+          "description": "The part after Bearer in the same copied config",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
