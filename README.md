@@ -176,8 +176,6 @@ The token is a secret. Paste it only into clients you trust.
 
 ## Limits today
 
-The agent connection is in beta.
-
 - A client set up from WireMagic opens the app in the background when it needs it. With the `npx`
   package or a plain HTTP address, WireMagic has to be running.
 - The agent places things where it decides to. There is no automatic layout, so a crowded

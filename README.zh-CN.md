@@ -132,8 +132,6 @@ approval_mode = "prompt"
 
 ## 目前的限制
 
-agent 连接还在 Beta 阶段。
-
 - 由 WireMagic 配置好的客户端，需要时会在后台打开应用。用 `npx` 包或直接填 HTTP 地址的话，WireMagic
   需要保持运行。
 - 位置由 agent 自己决定，没有自动排版；图比较挤的时候可能要让它再整理一遍，或者你自己拖几下。
