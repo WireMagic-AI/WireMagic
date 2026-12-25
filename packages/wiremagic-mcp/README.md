@@ -30,7 +30,7 @@ Started through `npx`, this package never opens the app: keep WireMagic open.
      "mcpServers": {
        "wiremagic": {
          "command": "npx",
-         "args": ["-y", "@wiremagic/mcp@0.2.0"],
+         "args": ["-y", "@wiremagic/mcp@0.3.0"],
          "env": {
            "WIREMAGIC_MCP_URL": "http://127.0.0.1:14712/mcp",
            "WIREMAGIC_MCP_TOKEN": "<the part after Bearer in the copied config>",
@@ -54,7 +54,7 @@ client starts servers inside a project folder, either set the server's working d
 to your home folder, or install once and start the installed program by its absolute path:
 
 ```sh
-npm install --global @wiremagic/mcp@0.2.0
+npm install --global @wiremagic/mcp@0.3.0
 which wiremagic-mcp        # on Windows: where wiremagic-mcp
 ```
 

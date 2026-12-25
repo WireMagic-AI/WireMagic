@@ -159,7 +159,7 @@ it globally and use the absolute path ([how](packages/wiremagic-mcp/README.md#la
   "mcpServers": {
     "wiremagic": {
       "command": "npx",
-      "args": ["-y", "@wiremagic/mcp@0.2.0"],
+      "args": ["-y", "@wiremagic/mcp@0.3.0"],
       "env": {
         "WIREMAGIC_MCP_URL": "http://127.0.0.1:<port>/mcp",
         "WIREMAGIC_MCP_TOKEN": "<token>",
