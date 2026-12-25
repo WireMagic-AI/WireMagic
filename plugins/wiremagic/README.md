@@ -6,6 +6,6 @@ Skills for drawing on the [WireMagic](https://wiremagic.ai) canvas from your AI 
   editable objects, with a note of the file behind every box and arrow.
 
 The plugin adds the skill only. The connection to the canvas comes from the WireMagic app: choose
-**Connect your AI agent**, press **Turn on** if needed, pick your agent and press **Set up
-automatically**. See the [repository README](https://github.com/WireMagic-AI/WireMagic) for
-details.
+**Connect agent**, pick your agent, for example Claude Code, and press **Enable and set up Claude
+Code** (**Set up Claude Code** if the connection is already on). See the
+[repository README](https://github.com/WireMagic-AI/WireMagic) for details.

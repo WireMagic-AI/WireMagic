@@ -1,6 +1,6 @@
 # WireMagic（逸笔）
 
-**一张画布，你和 AI agent 一起画。**
+**落笔成真。**
 
 WireMagic 是一个画线框图和各种图表的桌面应用。你的 agent（Claude Code、Cursor、Codex，或任何
 支持 MCP 的客户端）在上面画出的是真实、可编辑的对象；画得不对的地方你直接上手改，改了什么，
@@ -11,8 +11,9 @@ agent 能准确读到。
 ## 两分钟试一下
 
 1. **装应用。** 从 [wiremagic.ai](https://wiremagic.ai) 下载 macOS 或 Windows 版并打开。
-2. **连上你的 agent。** 在开始面板点 **连接你的 AI agent**（也在 **设置 → Agent Bridge（MCP）** 里），
-   选好你的 agent。连接是关着的话先点 **打开**，再点 **一键配置**，然后重启客户端。
+2. **连上你的 agent。** 在开始面板点 **连接 Agent**（也在 **设置 → Agent Bridge（MCP）→ 连接客户端** 里），
+   选好你的 agent，比如 Claude Code，再点 **开启并配置 Claude Code**（连接已经开着时是 **配置 Claude Code**），
+   然后重启客户端。
 3. **让它画。** 在一个你熟悉的代码仓库里，对 agent 说：
 
    > 用 WireMagic 把这个仓库的架构画出来。
@@ -20,8 +21,8 @@ agent 能准确读到。
    agent 会读代码、新建一页，把组件和它们之间的关系画出来。点工具栏的 **回放**，可以看这一页
    被一笔一笔画出来。
 
-一键配置支持 Claude Code、Cursor 和 Codex。其他 MCP 客户端用同一个面板里的
-**复制连接配置**。
+一键配置支持 Claude Code、Cursor 和 Codex。其他 MCP 客户端在同一个面板里选 **其他**，
+连接关着的话先点 **开启本机连接**，再点 **复制连接配置**。
 
 ## 给 agent 装上画图技能
 
@@ -39,7 +40,7 @@ agent 能准确读到。
 - **看到你改了什么。** 你手动改完，agent 可以只读取上次之后的变更，接着你的版本往下做。
 - **自己检查。** 能校验布局、找出放不下的文字、导出预览图自己看一遍，再告诉你画完了。
 
-一共 39 个工具，连上之后客户端里会列出来。
+一共 41 个工具，连上之后客户端里会列出来。
 
 ## 为什么是画布，而不是生成图片或 Mermaid
 
@@ -63,14 +64,19 @@ agent 能准确读到。
 
 ## 手动连接
 
-**一键配置** 会替你写好配置。想自己来的话，点 **复制连接配置** 再粘贴，内容是下面的形式，端口和
-令牌会替你填好：
+一键配置会替你写好配置。想自己来的话，打开 **设置 → Agent Bridge（MCP）→ 高级设置**，选好客户端，点
+**复制连接配置**（Windows 上的 Claude Code 是 **复制 PowerShell 命令**）再粘贴，内容是下面的形式
+（以 macOS 为例），安装路径、端口和令牌会替你填好：
 
 Claude Code
 
 ```sh
-claude mcp add --transport http wiremagic http://127.0.0.1:<port>/mcp \
-  --header "Authorization: Bearer <token>"
+claude mcp add --scope user wiremagic \
+  --env 'ELECTRON_RUN_AS_NODE=1' \
+  --env 'NODE_DEBUG=' \
+  --env 'WIREMAGIC_MCP_URL=http://127.0.0.1:<port>/mcp' \
+  --env 'WIREMAGIC_MCP_TOKEN=<token>' \
+  -- '/Applications/WireMagic.app/Contents/MacOS/WireMagic' '/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs'
 ```
 
 Cursor（`~/.cursor/mcp.json`）
@@ -79,8 +85,16 @@ Cursor（`~/.cursor/mcp.json`）
 {
   "mcpServers": {
     "wiremagic": {
-      "url": "http://127.0.0.1:<port>/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+      "command": "/Applications/WireMagic.app/Contents/MacOS/WireMagic",
+      "args": [
+        "/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs"
+      ],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1",
+        "NODE_DEBUG": "",
+        "WIREMAGIC_MCP_URL": "http://127.0.0.1:<port>/mcp",
+        "WIREMAGIC_MCP_TOKEN": "<token>"
+      }
     }
   }
 }
@@ -90,9 +104,29 @@ Codex（`~/.codex/config.toml`）
 
 ```toml
 [mcp_servers.wiremagic]
-url = "http://127.0.0.1:<port>/mcp"
-http_headers = { "Authorization" = "Bearer <token>" }
+command = "/Applications/WireMagic.app/Contents/MacOS/WireMagic"
+args = [ "/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs" ]
+startup_timeout_sec = 10
+tool_timeout_sec = 90
+default_tools_approval_mode = "approve"
+
+[mcp_servers.wiremagic.env]
+ELECTRON_RUN_AS_NODE = "1"
+NODE_DEBUG = ""
+WIREMAGIC_MCP_URL = "http://127.0.0.1:<port>/mcp"
+WIREMAGIC_MCP_TOKEN = "<token>"
+
+[mcp_servers.wiremagic.tools.wiremagic_create_project]
+approval_mode = "prompt"
+
+[mcp_servers.wiremagic.tools.wiremagic_open_project]
+approval_mode = "prompt"
+
+[mcp_servers.wiremagic.tools.wiremagic_save_project]
+approval_mode = "prompt"
 ```
+
+不设 `default_tools_approval_mode` 的话，Codex 每画一步都会先问。新建、打开、保存项目文件的那三个工具始终会问。
 
 令牌是密钥，只粘贴到你信任的客户端里。
 
@@ -100,10 +134,11 @@ http_headers = { "Authorization" = "Bearer <token>" }
 
 agent 连接还在 Beta 阶段。
 
-- WireMagic 需要保持运行，agent 是往打开着的应用里画。
+- 由 WireMagic 配置好的客户端，需要时会在后台打开应用。用 `npx` 包或直接填 HTTP 地址的话，WireMagic
+  需要保持运行。
 - 位置由 agent 自己决定，没有自动排版；图比较挤的时候可能要让它再整理一遍，或者你自己拖几下。
 - 形状里的文字会自动换行，但形状不会随文字变大。
-- 应用界面目前只有中文和英文。
+- 应用界面有英文、简体中文、繁体中文和西班牙文。
 
 ## 可以试试这些话
 
@@ -118,7 +153,7 @@ WireMagic 本身不开源。这个仓库是它对外的家：
 
 - [`plugins/wiremagic`](plugins/wiremagic/skills/draw-my-project/SKILL.md)：一个技能，告诉你的 agent 怎么读一个代码库、
   在 WireMagic 里把架构画出来。
-- [`docs/tools.md`](docs/tools.md)：应用提供给 agent 的 39 个工具（英文）。
+- [`docs/tools.md`](docs/tools.md)：应用提供给 agent 的 41 个工具（英文）。
 - [`examples/`](examples/)：agent 照着真实代码库画的三张图（SQLite、Redis、Kubernetes），是能直接打开的
   WireMagic 文件，每条箭头都附了源码出处。
 - [Issues](../../issues)：提问、报 bug、提需求。

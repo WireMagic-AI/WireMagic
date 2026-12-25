@@ -14,10 +14,11 @@ that every box and line is backed by something in the repository.
 WireMagic is a desktop app the user has open. You draw through its MCP tools (their names start
 with `wiremagic_`). If those tools are not available, or `wiremagic_get_bridge_state` reports
 that the app is not running or is read-only, stop and tell the user what to do: install WireMagic
-from https://wiremagic.ai if they do not have it, open it, choose **Connect your AI agent** on the
-start panel (it is also under **Settings → Agent Bridge (MCP)**), press **Turn on** if the
-connection is off or **Let it draw** if it is read only, pick this agent, press **Set up
-automatically**, and restart this client.
+from https://wiremagic.ai if they do not have it, open it, choose **Connect agent** on the start
+panel (it is also under **Settings → Agent Bridge (MCP) → Connect a client**), pick this agent, press
+the button that starts with **Enable and set up** (or **Set up** if the connection is already on),
+and restart this client. If the canvas is view only, they press **Allow all configured clients to
+edit** in the same panel, or choose **Allow editing** under **Settings → Agent Bridge (MCP)**.
 
 ## 1. Read the project before drawing anything
 
@@ -65,9 +66,9 @@ connection labels have room. Nothing lays the diagram out for you: the positions
 the positions the user sees.
 
 Create all the nodes in one `wiremagic_create_controls` call. Then read
-`wiremagic_get_context_state` for the page's `canvasRevision` and connect the nodes one
-connection at a time, passing the revision each call returns into the next one. Choose the
-sides so lines leave a node toward the node they go to.
+`wiremagic_get_context_state` for the page's `canvasRevision` and create the connections with
+`wiremagic_connect_controls_batch` (up to 50 in one call), passing that value as
+`expectedRevision`. Choose the sides so lines leave a node toward the node they go to.
 
 If one group of nodes clearly belongs together (everything inside a VPC, everything in one
 deployable), you may put a single boundary around it. One is plenty.

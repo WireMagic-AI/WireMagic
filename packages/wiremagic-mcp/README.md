@@ -4,10 +4,10 @@ Connect MCP clients that start local (stdio) servers to the [WireMagic](https://
 canvas running on your computer.
 
 WireMagic's agent connection is a local MCP server inside the desktop app. Claude Code, Codex and
-Cursor can be set up by the app itself (**Set up automatically**). This package is for other
-clients: it runs as a small stdio server and passes everything through to the app.
+Cursor can be set up by the app itself (**Connect agent** on the start panel). This package is for
+other clients: it runs as a small stdio server and passes everything through to the app.
 
-From WireMagic 1.1.1 the app carries its own copy of this entry, and **Set up automatically** has
+From WireMagic 1.2.0 the app carries its own copy of this entry, and its automatic setup has
 those clients run it on WireMagic itself, so an agent can open WireMagic when it is not running.
 Started through `npx`, this package never opens the app: keep WireMagic open.
 
@@ -18,8 +18,8 @@ Started through `npx`, this package never opens the app: keep WireMagic open.
 
 ## Set up
 
-1. In WireMagic choose **Connect your AI agent**, press **Turn on** if the connection is off, pick
-   **Other** and press **Copy connection config**.
+1. In WireMagic choose **Connect agent**, pick **Other**, press **Enable local connection** if the
+   connection is off, then press **Copy connection config**.
 2. Add the server to your client's **user-level** configuration. Do not put it in a project file
    that may be committed (such as `.mcp.json`, `.cursor/mcp.json` or `.vscode/mcp.json` inside a
    repository): the token in it lets local programs draw on your canvas. If your client starts
@@ -74,7 +74,7 @@ Then use that path as `command`, with no `args`.
 
 ## Trust
 
-Like WireMagic's own **Set up automatically**, this assumes that programs running as you on this
+Like WireMagic's own automatic setup, this assumes that programs running as you on this
 computer are trusted: the token sits in your client's configuration, and a program that took
 WireMagic's port while the app was closed could receive it. The token works only on this
 computer: WireMagic listens only on `127.0.0.1` and refuses requests from web pages. Turning the

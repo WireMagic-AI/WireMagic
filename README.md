@@ -1,6 +1,6 @@
 # WireMagic
 
-**One canvas for you and your AI agent.**
+**Think visually. Draw with AI.**
 
 WireMagic is a desktop app for wireframes and diagrams. Your agent (Claude Code, Cursor, Codex,
 or any MCP client) draws on it with real, editable objects, and you fix what it got wrong by
@@ -12,9 +12,10 @@ hand. When you change something, the agent can read exactly what you changed.
 
 1. **Install the app.** Download WireMagic for macOS or Windows from
    [wiremagic.ai](https://wiremagic.ai) and open it.
-2. **Connect your agent.** On the start panel choose **Connect your AI agent** (it is also under
-   **Settings → Agent Bridge (MCP)**). Pick your agent, press **Turn on** if the connection is off,
-   then **Set up automatically**. Restart the client so it loads the new server.
+2. **Connect your agent.** On the start panel choose **Connect agent** (it is also under
+   **Settings → Agent Bridge (MCP) → Connect a client**). Pick your agent, for example Claude Code,
+   and press **Enable and set up Claude Code** (**Set up Claude Code** if the connection is already
+   on). Restart the client so it loads the new server.
 3. **Ask for a drawing.** In a repository you know well, say:
 
    > Draw the architecture of this repository in WireMagic.
@@ -22,8 +23,9 @@ hand. When you change something, the agent can read exactly what you changed.
    The agent reads the code, creates a page, and draws the components and how they connect.
    Press **Replay** in the toolbar to watch the page being drawn stroke by stroke.
 
-Automatic setup works for Claude Code, Cursor and Codex. For any other MCP client, use
-**Copy connection config** in the same panel.
+Automatic setup works for Claude Code, Cursor and Codex. For any other MCP client, pick **Other**
+in the same panel, press **Enable local connection** if the connection is off, then **Copy connection
+config**.
 
 ## Add the drawing skill to your agent
 
@@ -48,7 +50,7 @@ with a file behind every box and arrow. Install it as a plugin:
 - **Check its own work.** It can validate the layout, find text that does not fit, and export a
   preview image to look at before it tells you it is done.
 
-There are 39 tools in all. Your client lists them once it is connected.
+There are 41 tools in all. Your client lists them once it is connected.
 
 ## Why a canvas instead of generated images or Mermaid
 
@@ -78,14 +80,20 @@ subscription plans add WireMagic's own built-in AI. Details are on the
 
 ## Connect by hand
 
-**Set up automatically** writes the entry for you. If you prefer to do it yourself, press **Copy
-connection config** and paste the result. It has this shape, with your own port and token filled in:
+Automatic setup writes the entry for you. If you prefer to do it yourself, open **Settings → Agent
+Bridge (MCP) → Advanced settings**, pick your client, press **Copy connection config** (for Claude
+Code on Windows the button is **Copy PowerShell command**) and paste the result. It has this shape,
+shown for macOS, with your own install path, port and token filled in:
 
 Claude Code
 
 ```sh
-claude mcp add --transport http wiremagic http://127.0.0.1:<port>/mcp \
-  --header "Authorization: Bearer <token>"
+claude mcp add --scope user wiremagic \
+  --env 'ELECTRON_RUN_AS_NODE=1' \
+  --env 'NODE_DEBUG=' \
+  --env 'WIREMAGIC_MCP_URL=http://127.0.0.1:<port>/mcp' \
+  --env 'WIREMAGIC_MCP_TOKEN=<token>' \
+  -- '/Applications/WireMagic.app/Contents/MacOS/WireMagic' '/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs'
 ```
 
 Cursor (`~/.cursor/mcp.json`)
@@ -94,8 +102,16 @@ Cursor (`~/.cursor/mcp.json`)
 {
   "mcpServers": {
     "wiremagic": {
-      "url": "http://127.0.0.1:<port>/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+      "command": "/Applications/WireMagic.app/Contents/MacOS/WireMagic",
+      "args": [
+        "/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs"
+      ],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1",
+        "NODE_DEBUG": "",
+        "WIREMAGIC_MCP_URL": "http://127.0.0.1:<port>/mcp",
+        "WIREMAGIC_MCP_TOKEN": "<token>"
+      }
     }
   }
 }
@@ -105,9 +121,17 @@ Codex (`~/.codex/config.toml`)
 
 ```toml
 [mcp_servers.wiremagic]
-url = "http://127.0.0.1:<port>/mcp"
-http_headers = { "Authorization" = "Bearer <token>" }
+command = "/Applications/WireMagic.app/Contents/MacOS/WireMagic"
+args = [ "/Applications/WireMagic.app/Contents/Resources/agent-bridge/wiremagic-mcp.mjs" ]
+startup_timeout_sec = 10
+tool_timeout_sec = 90
 default_tools_approval_mode = "approve"
+
+[mcp_servers.wiremagic.env]
+ELECTRON_RUN_AS_NODE = "1"
+NODE_DEBUG = ""
+WIREMAGIC_MCP_URL = "http://127.0.0.1:<port>/mcp"
+WIREMAGIC_MCP_TOKEN = "<token>"
 
 [mcp_servers.wiremagic.tools.wiremagic_create_project]
 approval_mode = "prompt"
@@ -154,11 +178,12 @@ The token is a secret. Paste it only into clients you trust.
 
 The agent connection is in beta.
 
-- WireMagic has to be running; the agent draws into the open app.
+- A client set up from WireMagic opens the app in the background when it needs it. With the `npx`
+  package or a plain HTTP address, WireMagic has to be running.
 - The agent places things where it decides to. There is no automatic layout, so a crowded
   diagram may need a second pass or a few drags from you.
 - Text wraps inside a shape, but a shape does not grow to fit its text.
-- The app is in English and Chinese.
+- The app is in English, Simplified Chinese, Traditional Chinese and Spanish.
 
 ## Prompts worth trying
 
@@ -173,7 +198,7 @@ WireMagic itself is not open source. This repository is its public home:
 
 - [`plugins/wiremagic`](plugins/wiremagic/skills/draw-my-project/SKILL.md): a skill that tells your agent how
   to read a codebase and draw its architecture in WireMagic.
-- [`docs/tools.md`](docs/tools.md): the 39 tools the app offers a connected agent.
+- [`docs/tools.md`](docs/tools.md): the 41 tools the app offers a connected agent.
 - [`packages/wiremagic-mcp`](packages/wiremagic-mcp): the `npx` entry for MCP clients that start
   local (stdio) servers, published to npm as `@wiremagic/mcp`.
 - [`examples/`](examples/): three diagrams an agent drew from real codebases (SQLite, Redis and
