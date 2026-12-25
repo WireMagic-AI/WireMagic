@@ -8,10 +8,17 @@
  * they are forwarded unchanged by the proxy.
  */
 
+// Quoted names are the app's own English labels (WireMagic 1.3.0). The start panel is gone once a
+// project is open, so the way through Settings is named too; both open the same panel.
+const CONNECT_PANEL =
+  'choose "Connect agent" on the start panel, or "Connect a client" in Settings under "Agent Bridge (MCP)"'
+const TURN_ON = `${CONNECT_PANEL}, then pick "Other" and press "Enable local connection"`
+
 const SETUP =
-  'In WireMagic choose "Connect your AI agent", pick "Other" and press "Copy connection config". ' +
-  'Paste it into this client\'s WIREMAGIC_MCP_CONFIG setting, in your user-level configuration ' +
-  '(not a project file that may be committed), then restart this MCP server.'
+  `In WireMagic ${CONNECT_PANEL}. Pick "Other", press "Enable local connection" if the connection ` +
+  'is off, then press "Copy connection config". Paste it into this client\'s WIREMAGIC_MCP_CONFIG ' +
+  'setting, in your user-level configuration (not a project file that may be committed), then ' +
+  'restart this MCP server.'
 
 export const DIAGNOSTICS = Object.freeze({
   WM_NOT_CONFIGURED: `WireMagic is not configured for this client. ${SETUP}`,
@@ -20,19 +27,22 @@ export const DIAGNOSTICS = Object.freeze({
     'copied from WireMagic, or both WIREMAGIC_MCP_URL (http://127.0.0.1:<port>/mcp) and ' +
     `WIREMAGIC_MCP_TOKEN, not both forms. ${SETUP}`,
   WM_APP_NOT_RUNNING:
-    'WireMagic is not running or its agent connection is turned off. Open WireMagic, choose ' +
-    '"Connect your AI agent" and press "Turn on", then try again. Set this client up from that ' +
-    'panel to let agents open WireMagic themselves.',
+    'WireMagic is not running or its agent connection is turned off. Open WireMagic; if the ' +
+    `connection is off, ${TURN_ON}. Then try again. If that panel offers to set up this client ` +
+    '("Set up" followed by its name), use that to let agents open WireMagic themselves.',
   WM_APP_WAKE_TIMEOUT:
     'WireMagic was opened but its agent connection did not come up in time. The call was not ' +
     'sent and the canvas is unchanged; try again once WireMagic is ready. If the agent ' +
-    'connection is turned off, turn it on in WireMagic\'s "Connect your AI agent" panel.',
+    `connection is turned off, in WireMagic ${TURN_ON}.`,
+  // The app's own 401 text for a key it does not accept, word for word.
   WM_TOKEN_REJECTED:
-    'WireMagic rejected this client\'s token, probably because it was regenerated. Copy a fresh ' +
-    'connection config in WireMagic and update this client\'s setting.',
+    'WireMagic did not accept this connection key (bearer token). It was replaced, or it belongs ' +
+    'to another WireMagic build using this port. In WireMagic, open Settings > Agent Bridge, choose ' +
+    'this agent client and press Configure (or Copy connection config and add it to the client), ' +
+    'then restart the agent client.',
   WM_FORBIDDEN:
-    'WireMagic refused the request. If the connection is read only, choose "Let it draw" in ' +
-    'WireMagic\'s connect panel.',
+    'WireMagic refused the request. If the connection is read only, open Settings in WireMagic ' +
+    'and, under "Agent Bridge (MCP)", set "Access permission" to "Allow editing".',
   WM_APP_BUSY: 'WireMagic is busy or not ready yet. Try again in a moment.',
   WM_OUTCOME_UNKNOWN:
     'The request reached WireMagic but no reply arrived, so it may still complete. Read the ' +
